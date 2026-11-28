@@ -19,6 +19,8 @@ public enum ErrorCode {
   INTEREST_NAME_BLANK("ITR_002", "관심사 이름은 비어 있을 수 없습니다.", HttpStatus.BAD_REQUEST),
   INTEREST_NAME_SIMILAR("ITR_003","유사한 이름의 관심사가 이미 존재합니다.", HttpStatus.BAD_REQUEST),
   INTEREST_NOT_FOUND("ITR_004", "관심사를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+  DUPLICATE_SUBSCRIPTION("ITR_005", "이미 구독한 관심사입니다.", HttpStatus.CONFLICT),
+  SUBSCRIPTION_NOT_FOUND("ITR_006", "구독 내역을 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
  
   DUPLICATE_EMAIL("USR_001","이미 가입된 이메일입니다.",HttpStatus.CONFLICT),
   INVALID_INPUT("CMN_400","입력값이 올바르지 않습니다.",HttpStatus.BAD_REQUEST),
@@ -29,6 +31,7 @@ public enum ErrorCode {
   MISSING_REQUEST_HEADER("CMN_003", "필수 요청 헤더가 누락되었습니다.", HttpStatus.BAD_REQUEST),
   MISSING_REQUEST_PARAMETER("CMN_004", "필수 요청 파라미터가 누락되었습니다.", HttpStatus.BAD_REQUEST),
   INVALID_CURSOR("CMN_005", "유효하지 않은 커서 형식입니다.", HttpStatus.BAD_REQUEST),
+  RESOURCE_NOT_FOUND("CMN_006", "요청한 경로를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
 
   // 사용자(USR)
   USER_NOT_FOUND("USR_003", "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
