@@ -1,7 +1,6 @@
 package com.sprint.mission.sb15monewteam02.article.collection.service;
 
-import com.sprint.mission.sb15monewteam02.common.interest.repository.InterestRepository;
-import lombok.RequiredArgsConstructor;
+import com.sprint.mission.sb15monewteam02.interest.repository.InterestRepository;import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
