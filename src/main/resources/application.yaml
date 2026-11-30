@@ -11,6 +11,9 @@ spring:
     properties:
       hibernate:
         format_sql: true
+  mongodb:
+    representation:
+      uuid: standard
   # Spring Batch 설정
   batch:
     job:
