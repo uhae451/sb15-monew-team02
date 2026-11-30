@@ -18,4 +18,8 @@ public record ActivityComment(
     public ActivityComment withContent(String content) {
         return new ActivityComment(id, articleId, articleTitle, userId, userNickname, content, likeCount, createdAt);
     }
+    // 좋아요 수만 바꾼 새 객체를 돌려준다
+    public ActivityComment withLikeCount(long likeCount) {
+        return new ActivityComment(id, articleId, articleTitle, userId, userNickname, content, likeCount, createdAt);
+    }
 }
