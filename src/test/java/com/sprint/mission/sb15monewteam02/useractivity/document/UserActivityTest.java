@@ -146,6 +146,34 @@ class UserActivityTest {
         }
 
         @Test
+        @DisplayName("좋아요 수를 갱신하면 해당 댓글의 likeCount만 바뀌고 순서는 유지된다")
+        void updateLikeCount() {
+            UserActivity activity = new UserActivity(userId);
+            UUID commentId = UUID.randomUUID();
+            activity.addComment(comment(commentId, "좋아요 받을 댓글"));
+            activity.addComment(comment(UUID.randomUUID(), "다른 댓글"));
+
+            activity.updateCommentLikeCount(commentId, 7L);
+
+            assertThat(activity.getComments().get(1).id()).isEqualTo(commentId);
+            assertThat(activity.getComments().get(1).likeCount()).isEqualTo(7L);
+            assertThat(activity.getComments().get(1).content()).isEqualTo("좋아요 받을 댓글");
+            assertThat(activity.getComments().get(0).likeCount()).isZero();
+        }
+
+        @Test
+        @DisplayName("목록에 없는 댓글의 좋아요 수를 갱신하면 아무 변화가 없다")
+        void updateLikeCount_notExists() {
+            UserActivity activity = new UserActivity(userId);
+            ActivityComment existing = comment(UUID.randomUUID(), "그대로");
+            activity.addComment(existing);
+
+            activity.updateCommentLikeCount(UUID.randomUUID(), 7L);
+
+            assertThat(activity.getComments()).containsExactly(existing);
+        }
+
+        @Test
         @DisplayName("목록에 없는 댓글을 삭제하면 아무 변화가 없다")
         void remove_notExists() {
             UserActivity activity = new UserActivity(userId);
