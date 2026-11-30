@@ -484,18 +484,20 @@ export default function ArticlesPage() {
     }
   }, [articleId, articles, stateArticle]);
 
-  const handleRestoreArticle = (data: RestoreArticlesParams) => {
+  const handleRestoreArticle = async (data: RestoreArticlesParams) => {
     try {
       const formattedData = {
         from: `${data.from.replace(/\./g, "-")}T00:00:00`,
         to: `${data.to.replace(/\./g, "-")}T23:59:59`,
       };
 
-      restoreArticles(formattedData);
+      const result = await restoreArticles(formattedData);
 
-      fetchInitialData();
+      await fetchInitialData();
 
-      toast.success("기사가 복구되었습니다.");
+      toast.success(
+          `기사 ${result.restoredArticleCount}건이 복구되었습니다.`
+      );
 
       recoveryOnClose();
     } catch (error) {
