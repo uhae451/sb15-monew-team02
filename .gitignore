@@ -46,3 +46,6 @@ out/
 
 ### Logs ###
 logs/
+
+### Article backup files ###
+backups/
