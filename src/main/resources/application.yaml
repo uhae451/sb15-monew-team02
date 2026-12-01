@@ -1,16 +1,24 @@
 spring:
   application:
     name: sb15-monew-team02
+
   datasource:
     url: ${SPRING_DATASOURCE_URL}
-    username: ${SPRING_DATASOURCE_USERNAME}
-    password: ${SPRING_DATASOURCE_PASSWORD}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+
   jpa:
     hibernate:
       ddl-auto: update
     properties:
       hibernate:
         format_sql: true
+
+  # MongoDB UUID 설정
+  mongodb:
+    representation:
+      uuid: standard
+
   # Spring Batch 설정
   batch:
     job:
@@ -19,11 +27,13 @@ spring:
       initialize-schema: always
       schema: classpath:db/batch/schema-postgresql.sql
       continue-on-error: false
+
 management:
+  # 데이터베이스 헬스체크 설정
   health:
-    # MongoDB는 아직 사용하지 않고 docker-compose에도 없어서, 헬스체크에서 제외 (사용 시 다시 활성화)
     mongodb:
-      enabled: false
+      enabled: true
+
   # Actuator 모니터링 설정
   endpoints:
     web:
@@ -36,6 +46,6 @@ monew:
     storage: local
     local:
       path: ./backups/articles
-    scheduler:
-      enabled: true
-      cron: "0 30 * * * *"
+  scheduler:
+    enabled: true
+    cron: "0 30 * * * *"
