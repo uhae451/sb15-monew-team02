@@ -25,7 +25,7 @@ class ArticleRepositoryTest {
   void databaseRejectsMissingRequiredColumn(String column) {
     Article saved = repository.saveAndFlush(article("https://example.com/not-null"));
     assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
-        "update article_test.articles set " + column + " = null where id = ?", saved.getId()));
+        "update articles set " + column + " = null where id = ?", saved.getId()));
   }
   ArticleSearchRequest search(String keyword, UUID interest, Set<String> sources, Instant from, Instant to,
       ArticleOrder order, Direction direction, String cursor, String after, int limit) {

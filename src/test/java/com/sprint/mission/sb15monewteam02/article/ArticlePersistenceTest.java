@@ -73,13 +73,18 @@ class ArticlePersistenceTest {
   @Test
   void viewInsertionRollsBackWhenCounterUpdateFails() {
     UUID id = service.create(request("rollback")).getId();
-    jdbc.execute("alter table article_test.articles add constraint test_reject_view_count check (view_count = 0)");
+
+    jdbc.execute("alter table articles add constraint test_reject_view_count check (view_count = 0)");
+
     try {
-      assertThrows(DataIntegrityViolationException.class, () -> service.recordView(id, UUID.randomUUID()));
+      assertThrows(DataIntegrityViolationException.class,
+          () -> service.recordView(id, UUID.randomUUID()));
+
       assertEquals(0, views.countByArticleId(id));
       assertEquals(0, service.getById(id).getViewCount());
+
     } finally {
-      jdbc.execute("alter table article_test.articles drop constraint test_reject_view_count");
+      jdbc.execute("alter table articles drop constraint test_reject_view_count");
     }
   }
 
@@ -104,7 +109,7 @@ class ArticlePersistenceTest {
     service.hardDelete(article.getId());
     assertFalse(articles.existsById(article.getId()));
     assertEquals(0, views.countByArticleId(article.getId()));
-    assertEquals(0, jdbc.queryForObject("select count(*) from article_test.article_interests where article_id = ?", Long.class, article.getId()));
+    assertEquals(0, jdbc.queryForObject("select count(*) from article_interests where article_id = ?", Long.class, article.getId()));
   }
 
   @Test
@@ -170,7 +175,7 @@ class ArticlePersistenceTest {
     assertEquals(1, articles.count());
 
     Long count = jdbc.queryForObject(
-        "select count(*) from article_test.article_interests "
+        "select count(*) from article_interests "
             + "where interest_id = ?",
         Long.class,
         interestId
@@ -208,7 +213,7 @@ class ArticlePersistenceTest {
 
     Set<UUID> savedIds = new HashSet<>(
         jdbc.queryForList(
-            "select interest_id from article_test.article_interests",
+            "select interest_id from article_interests",
             UUID.class
         )
     );

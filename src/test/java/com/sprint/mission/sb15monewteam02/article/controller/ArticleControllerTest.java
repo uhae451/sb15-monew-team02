@@ -7,11 +7,13 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.sprint.mission.sb15monewteam02.article.backup.service.ArticleRestoreService;
 import com.sprint.mission.sb15monewteam02.article.dto.*;
 import com.sprint.mission.sb15monewteam02.article.exception.ArticleNotFoundException;
 import com.sprint.mission.sb15monewteam02.article.service.ArticleService;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -31,6 +33,9 @@ class ArticleControllerTest {
 
   @MockitoBean
   ArticleService articleService;
+
+  @MockitoBean
+  ArticleRestoreService articleRestoreService;
 
   // 테스트에서 공통으로 사용할 데이터
   private final UUID articleId = UUID.randomUUID();
@@ -369,5 +374,48 @@ class ArticleControllerTest {
         .andExpect(jsonPath("$.code").value("CMN_400"));
 
     verifyNoInteractions(articleService);
+  }
+
+  // 16. 유실 기사 복구
+  @Test
+  void 유실된_기사를_정상적으로_복구한다() throws Exception {
+
+    LocalDate date = LocalDate.of(2026, 11, 30);
+
+    // given
+    when(articleRestoreService.restore(date, date))
+        .thenReturn(List.of(articleId));
+
+    // when & then
+    mockMvc.perform(get("/api/articles/restore")
+            .param("from", "2026-11-30")
+            .param("to", "2026-11-30"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.restoredArticleCount").value(1))
+        .andExpect(jsonPath("$.restoredArticleIds[0]")
+            .value(articleId.toString()));
+
+    verify(articleRestoreService).restore(date, date);
+  }
+
+  // 17. 복구 대상 기사 없음
+  @Test
+  void 복구할_기사가_없으면_0건을_반환한다() throws Exception {
+
+    LocalDate date = LocalDate.of(2026, 11, 30);
+
+    // given
+    when(articleRestoreService.restore(date, date))
+        .thenReturn(List.of());
+
+    // when & then
+    mockMvc.perform(get("/api/articles/restore")
+            .param("from", "2026-11-30")
+            .param("to", "2026-11-30"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.restoredArticleCount").value(0))
+        .andExpect(jsonPath("$.restoredArticleIds.length()").value(0));
+
+    verify(articleRestoreService).restore(date, date);
   }
 }

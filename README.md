@@ -146,89 +146,346 @@ Actuator의 메트릭과 PostgreSQL의 Batch 실행 이력을 함께 활용하�
 
 ## API 명세
 
-REST API는 제공 프론트엔드와 API 명세를 기준으로 구현합니다. 전체 도메인의 API 구성은 다음과 같습니다.
+REST API를 기반으로 프론트엔드와 백엔드 간 데이터를 교환합니다.
+각 도메인별 Controller를 구성하고 DTO를 통해 요청 및 응답 데이터를 관리합니다.
+
+### 공통 API 규격
+
+| 항목 | 내용 |
+| --- | --- |
+| Base URL | `http://localhost:8080` |
+| API Prefix | `/api` |
+| 데이터 형식 | JSON |
+| 리소스 식별자 | UUID |
+| 사용자 식별 헤더 | `Monew-Request-User-ID` |
+| 페이지네이션 | Cursor 기반 페이지네이션 |
+| API 문서 | Swagger UI / OpenAPI |
+
+### 1. 사용자 관리 API (5개)
 
 <details>
-<summary>사용자 및 사용자 활동 내역 (6개)</summary>
+<summary>사용자 관리 API 상세 명세</summary>
 
-| Method | Endpoint | 설명 |
-| --- | --- | --- |
-| POST | `/api/users` | 회원가입 |
-| POST | `/api/users/login` | 로그인 |
-| PATCH | `/api/users/{userId}` | 사용자 정보 수정 |
-| DELETE | `/api/users/{userId}` | 사용자 논리 삭제 |
-| DELETE | `/api/users/{userId}/hard` | 사용자 물리 삭제 |
-| GET | `/api/user-activities/{userId}` | 사용자 활동 내역 조회 |
+| Method | Endpoint | 설명 | 성공 응답 |
+| --- | --- | --- | --- |
+| POST | `/api/users` | 회원가입 | 201 |
+| POST | `/api/users/login` | 로그인 | 200 |
+| PATCH | `/api/users/{userId}` | 사용자 닉네임 수정 | 200 |
+| DELETE | `/api/users/{userId}` | 사용자 논리 삭제 | 204 |
+| DELETE | `/api/users/{userId}/hard` | 사용자 물리 삭제 | 204 |
+
+#### 주요 요청 데이터
+
+| 기능 | Request Body |
+| --- | --- |
+| 회원가입 | `email`, `nickname`, `password` |
+| 로그인 | `email`, `password` |
+| 사용자 수정 | `nickname` |
+
+- 이메일 형식 및 중복 가입 검증
+- 닉네임 2~20자
+- 회원가입 비밀번호 8~100자
+- 사용자 논리 삭제 및 물리 삭제 지원
 
 </details>
 
-<details>
-<summary>관심사 및 구독 (6개)</summary>
+### 2. 관심사 및 구독 API (6개)
 
-| Method | Endpoint | 설명 |
+<details>
+<summary>관심사 및 구독 API 상세 명세</summary>
+
+| Method | Endpoint | 설명 | 성공 응답 |
+| --- | --- | --- | --- |
+| GET | `/api/interests` | 관심사 목록 조회 및 검색 | 200 |
+| POST | `/api/interests` | 관심사 등록 | 201 |
+| PATCH | `/api/interests/{interestId}` | 관심사 키워드 수정 | 200 |
+| DELETE | `/api/interests/{interestId}` | 관심사 삭제 | 204 |
+| POST | `/api/interests/{interestId}/subscriptions` | 관심사 구독 | 200 |
+| DELETE | `/api/interests/{interestId}/subscriptions` | 관심사 구독 취소 | 200 |
+
+#### 관심사 검색 파라미터
+
+| Parameter | 설명 | 기본값 |
 | --- | --- | --- |
-| GET | `/api/interests` | 관심사 목록 조회 |
-| POST | `/api/interests` | 관심사 등록 |
-| PATCH | `/api/interests/{interestId}` | 관심사 수정 |
-| DELETE | `/api/interests/{interestId}` | 관심사 삭제 |
-| POST | `/api/interests/{interestId}/subscriptions` | 관심사 구독 |
-| DELETE | `/api/interests/{interestId}/subscriptions` | 관심사 구독 취소 |
+| keyword | 검색 키워드 | - |
+| orderBy | name, subscriberCount | name |
+| direction | ASC, DESC | ASC |
+| cursor | 다음 페이지 조회 기준 | - |
+| after | 보조 페이지네이션 기준 UUID | - |
+| limit | 페이지당 조회 개수 | 20 |
+
+#### 주요 요청 데이터
+
+| 기능 | Request Body |
+| --- | --- |
+| 관심사 등록 | `name`, `keywords` |
+| 관심사 수정 | `keywords` |
+
+- 관심사 이름 및 키워드 관리
+- 중복 구독 방지
+- 구독 및 구독 취소 시 사용자 식별 헤더 필수
+- 목록 조회 시 사용자 식별 헤더 선택 사항
+- 사용자별 구독 여부 및 구독자 수 제공
 
 </details>
 
+### 3. 뉴스 기사 관리 및 복구 API (7개)
+
 <details>
-<summary>뉴스 기사 (6개)</summary>
+<summary>뉴스 기사 API 상세 명세</summary>
 
-| Method | Endpoint | 설명 |
+| Method | Endpoint | 설명 | 성공 응답 |
+| --- | --- | --- | --- |
+| GET | `/api/articles` | 기사 목록 조회 및 검색 | 200 |
+| GET | `/api/articles/{articleId}` | 기사 상세 조회 | 200 |
+| GET | `/api/articles/sources` | 뉴스 출처 목록 조회 | 200 |
+| POST | `/api/articles/{articleId}/article-views` | 기사 조회 기록 등록 | 200 |
+| DELETE | `/api/articles/{articleId}` | 기사 논리 삭제 | 204 |
+| DELETE | `/api/articles/{articleId}/hard` | 기사 물리 삭제 | 204 |
+| GET | `/api/articles/restore` | 날짜별 유실 기사 복구 | 200 |
+
+#### 뉴스 기사 검색 파라미터
+
+| Parameter | 설명 | 기본값 |
 | --- | --- | --- |
-| GET | `/api/articles` | 기사 목록 조회 및 검색 |
-| GET | `/api/articles/{articleId}` | 기사 상세 조회 |
-| GET | `/api/articles/sources` | 뉴스 출처 목록 조회 |
-| POST | `/api/articles/{articleId}/article-views` | 사용자별 기사 조회 기록 등록 |
-| DELETE | `/api/articles/{articleId}` | 기사 논리 삭제 |
-| DELETE | `/api/articles/{articleId}/hard` | 기사 물리 삭제 |
+| keyword | 기사 검색 키워드 | - |
+| interestId | 관심사 UUID | - |
+| sourceIn | 뉴스 출처 필터 | - |
+| publishDateFrom | 기사 발행일 검색 시작 | - |
+| publishDateTo | 기사 발행일 검색 종료 | - |
+| orderBy | publishDate, viewCount, commentCount | publishDate |
+| direction | ASC, DESC | DESC |
+| cursor | 다음 페이지 조회 기준 | - |
+| after | 보조 페이지네이션 기준 | - |
+| limit | 페이지당 조회 개수 | 10 |
 
-기사 목록·상세 조회 및 기사 뷰 등록에는 `Monew-Request-User-ID` 헤더가 필요합니다.
+#### 뉴스 기사 복구 파라미터
+
+| Parameter | 설명 |
+| --- | --- |
+| from | 복구 대상 시작 날짜 |
+| to | 복구 대상 종료 날짜 |
+
+요청 예시:
+
+```http
+GET /api/articles/restore?from=2026-11-20&to=2026-11-30
+```
+
+복구 응답 필드:
+
+| Field | 설명 |
+| --- | --- |
+| restoreDate | 복구 실행 시각 |
+| restoredArticleIds | 복구된 기사 UUID 목록 |
+| restoredArticleCount | 복구된 기사 개수 |
+
+- 관심사, 출처, 키워드 및 발행일 기반 검색
+- 커서 기반 페이지네이션 지원
+- 사용자별 중복 조회수 증가 방지
+- 기사 논리 삭제 및 물리 삭제 지원
+- 원본 기사 URL 기반 중복 저장 및 복구 방지
+- 로컬 JSON 백업 데이터를 이용한 유실 기사 복구
+- 기사 목록, 상세 조회 및 조회 기록 등록 시 사용자 식별 헤더 필수
+
+기사 복구 기능은 현재 로컬 저장소를 기반으로 동작하며,
+AWS S3 연동은 추후 진행합니다.
 
 </details>
 
-<details>
-<summary>댓글 및 좋아요 (7개)</summary>
+### 4. 댓글 및 좋아요 API (7개)
 
-| Method | Endpoint | 설명 |
+<details>
+<summary>댓글 및 좋아요 API 상세 명세</summary>
+
+| Method | Endpoint | 설명 | 성공 응답 |
+| --- | --- | --- | --- |
+| GET | `/api/comments` | 댓글 목록 조회 | 200 |
+| POST | `/api/comments` | 댓글 등록 | 201 |
+| PATCH | `/api/comments/{commentId}` | 댓글 수정 | 200 |
+| DELETE | `/api/comments/{commentId}` | 댓글 논리 삭제 | 204 |
+| DELETE | `/api/comments/{commentId}/hard` | 댓글 물리 삭제 | 204 |
+| POST | `/api/comments/{commentId}/comment-likes` | 댓글 좋아요 등록 | 200 |
+| DELETE | `/api/comments/{commentId}/comment-likes` | 댓글 좋아요 취소 | 200 |
+
+#### 댓글 검색 파라미터
+
+| Parameter | 설명 | 기본값 |
 | --- | --- | --- |
-| GET | `/api/comments` | 댓글 목록 조회 |
-| POST | `/api/comments` | 댓글 등록 |
-| PATCH | `/api/comments/{commentId}` | 댓글 수정 |
-| DELETE | `/api/comments/{commentId}` | 댓글 논리 삭제 |
-| DELETE | `/api/comments/{commentId}/hard` | 댓글 물리 삭제 |
-| POST | `/api/comments/{commentId}/comment-likes` | 댓글 좋아요 |
-| DELETE | `/api/comments/{commentId}/comment-likes` | 댓글 좋아요 취소 |
+| articleId | 기사 UUID | - |
+| orderBy | createdAt, likeCount | createdAt |
+| direction | ASC, DESC | DESC |
+| cursor | 다음 페이지 조회 기준 | - |
+| after | 보조 페이지네이션 기준 | - |
+| limit | 조회 개수 (1~100) | 50 |
+
+#### 주요 요청 데이터
+
+| 기능 | Request Body |
+| --- | --- |
+| 댓글 등록 | `articleId`, `userId`, `content` |
+| 댓글 수정 | `content` |
+
+- 댓글 내용 최대 500자
+- 작성자 본인의 댓글 수정
+- 사용자별 중복 좋아요 방지
+- 댓글 물리 삭제 시 관련 좋아요 데이터 정리
+- 댓글 목록 조회, 수정, 좋아요 등록 및 취소 시
+  사용자 식별 헤더 필수
 
 </details>
 
+### 5. 알림 관리 API (3개)
+
 <details>
-<summary>알림 및 기사 복구 (4개)</summary>
+<summary>알림 관리 API 상세 명세</summary>
+
+| Method | Endpoint | 설명 | 성공 응답 |
+| --- | --- | --- | --- |
+| GET | `/api/notifications` | 미확인 알림 목록 조회 | 200 |
+| PATCH | `/api/notifications` | 전체 알림 확인 | 200 |
+| PATCH | `/api/notifications/{notificationId}` | 개별 알림 확인 | 200 |
+
+#### 알림 조회 파라미터
+
+| Parameter | 설명 | 필수 여부 |
+| --- | --- | --- |
+| cursor | 다음 페이지 조회 기준 | 선택 |
+| after | 보조 조회 기준 시각 | 선택 |
+| limit | 조회 개수 (1~100) | 필수 |
+
+- 구독 중인 관심사의 신규 기사 알림
+- 작성한 댓글의 좋아요 알림
+- 미확인 알림 최신순 조회
+- 개별 및 전체 알림 확인
+- 확인 후 일정 기간이 지난 알림 자동 정리
+- 모든 알림 API에 사용자 식별 헤더 필수
+
+</details>
+
+### 6. 사용자 활동 내역 API (1개)
+
+<details>
+<summary>사용자 활동 내역 API 상세 명세</summary>
+
+| Method | Endpoint | 설명 | 구현 상태 |
+| --- | --- | --- | --- |
+| GET | `/api/user-activities/{userId}` | 사용자 활동 내역 조회 | 개발 진행 |
+
+MongoDB를 기반으로 다음 사용자 활동 내역을 관리할 예정입니다.
+
+- 사용자 기본 정보
+- 관심사 구독 내역
+- 기사 조회 내역
+- 댓글 작성 내역
+- 댓글 좋아요 내역
+
+현재 프론트엔드 API 호출 구조와 MongoDB 연결 환경이
+구성되어 있으며, 백엔드 API 구현 완료 후 상세 명세를 반영합니다.
+
+</details>
+
+### 7. 공통 페이지네이션 응답
+
+기사, 관심사, 댓글 및 알림 목록 조회에는
+커서 기반 페이지네이션을 사용합니다.
+
+| Field | 설명 |
+| --- | --- |
+| content | 조회된 데이터 목록 |
+| nextCursor | 다음 페이지 조회 커서 |
+| nextAfter | 다음 페이지 보조 조회 기준 |
+| size | 응답 페이지 크기 |
+| totalElements | 전체 데이터 개수 |
+| hasNext | 다음 페이지 존재 여부 |
+
+### 8. 모니터링 API
+
+Spring Boot Actuator를 활용하여 애플리케이션 상태와
+뉴스 수집 관련 메트릭을 확인합니다.
 
 | Method | Endpoint | 설명 |
 | --- | --- | --- |
-| GET | `/api/notifications` | 알림 목록 조회 |
-| PATCH | `/api/notifications` | 전체 알림 확인 |
-| PATCH | `/api/notifications/{notificationId}` | 개별 알림 확인 |
-| GET | `/api/articles/restore` | 뉴스 복구 |
+| GET | `/actuator/health` | 애플리케이션 상태 확인 |
+| GET | `/actuator/metrics` | 메트릭 목록 조회 |
+| GET | `/actuator/metrics/{metricName}` | 개별 메트릭 조회 |
 
-</details>
+### 9. API 문서 및 테스트
+
+| 구분 | 주소 |
+| --- | --- |
+| Swagger UI | http://localhost:8080/swagger-ui/index.html |
+| OpenAPI JSON | http://localhost:8080/v3/api-docs |
+| Frontend | http://localhost:8080 |
+| Actuator Health | http://localhost:8080/actuator/health |
+
+Swagger UI와 Postman을 활용하여 REST API의 요청,
+응답 및 예외 처리 결과를 검증합니다.
+
+JUnit, Mockito 및 MockMvc를 활용하여
+Controller, Service, Repository의 동작을 검증합니다.
 
 서버 실행 후 [Swagger UI](http://localhost:8080/swagger-ui/index.html)에서 실제 등록된 API의 상세 요청·응답 명세를 확인할 수 있습니다.
 
 ## 데이터베이스 설계 (ERD)
 
-### 뉴스 기사 도메인
+PostgreSQL을 기반으로 사용자, 관심사, 구독, 뉴스 기사,
+댓글, 좋아요, 알림 데이터를 관리합니다.
+
+각 도메인의 책임을 분리하고, 동일 도메인 내부에서는
+JPA 연관관계를 활용하며, 다른 도메인 간에는 UUID 기반의
+논리적 참조 방식을 사용합니다.
+
+### 1. 서비스 통합 ERD
 
 ```mermaid
 erDiagram
-    ARTICLES ||--o{ ARTICLE_VIEWS : "조회 기록"
-    ARTICLES ||--o{ ARTICLE_INTERESTS : "관심사 연결"
+    USERS ||..o{ SUBSCRIPTIONS : "구독 - 논리적 참조"
+    USERS ||..o{ ARTICLE_VIEWS : "조회 - 논리적 참조"
+    USERS ||..o{ COMMENTS : "작성 - 논리적 참조"
+    USERS ||..o{ COMMENT_LIKES : "좋아요 - 논리적 참조"
+    USERS ||..o{ NOTIFICATIONS : "수신 - 논리적 참조"
+
+    INTERESTS ||..o{ INTEREST_KEYWORDS : "키워드 FK"
+    INTERESTS ||..o{ SUBSCRIPTIONS : "구독 FK"
+    INTERESTS ||..o{ ARTICLE_INTERESTS : "관심사 연결 - 논리적 참조"
+
+    ARTICLES ||..o{ ARTICLE_INTERESTS : "관심사 연결 FK"
+    ARTICLES ||..o{ ARTICLE_VIEWS : "조회 기록 FK"
+    ARTICLES ||..o{ COMMENTS : "댓글 - 논리적 참조"
+
+    COMMENTS ||..o{ COMMENT_LIKES : "좋아요 FK"
+
+    INTERESTS |o..o{ NOTIFICATIONS : "관심사 알림 - 논리적 참조"
+    COMMENTS |o..o{ NOTIFICATIONS : "댓글 알림 - 논리적 참조"
+
+    USERS {
+        uuid id PK
+        varchar email UK
+        varchar password
+        varchar nickname
+        timestamptz created_at
+        timestamptz deleted_at
+    }
+
+    INTERESTS {
+        uuid id PK
+        varchar name UK
+        bigint subscriber_count
+    }
+
+    INTEREST_KEYWORDS {
+        uuid interest_id FK
+        varchar keyword
+    }
+
+    SUBSCRIPTIONS {
+        uuid id PK
+        uuid interest_id FK
+        uuid user_id
+        timestamptz created_at
+    }
+
     ARTICLES {
         uuid id PK
         text source
@@ -240,73 +497,346 @@ erDiagram
         bigint comment_count
         boolean deleted
     }
+
+    ARTICLE_INTERESTS {
+        uuid article_id FK
+        uuid interest_id
+    }
+
     ARTICLE_VIEWS {
         uuid id PK
         uuid article_id FK
         uuid user_id
         timestamptz created_at
     }
-    ARTICLE_INTERESTS {
-        uuid article_id FK
-        uuid interest_id
+
+    COMMENTS {
+        uuid id PK
+        uuid article_id
+        uuid user_id
+        varchar content
+        bigint like_count
+        boolean deleted
+        timestamptz deleted_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    COMMENT_LIKES {
+        uuid id PK
+        uuid comment_id FK
+        uuid user_id
+        timestamptz created_at
+    }
+
+    NOTIFICATIONS {
+        uuid id PK
+        uuid user_id
+        varchar content
+        varchar resource_type
+        uuid resource_id
+        boolean confirmed
+        timestamptz created_at
+        timestamptz updated_at
     }
 ```
 
-| 테이블 | 역할 및 제약조건 |
+### 2. 테이블별 역할
+
+| 테이블 | 역할 |
 | --- | --- |
-| `articles` | 기사 정보 저장 / `UNIQUE(source_url)` |
-| `article_views` | 사용자별 조회 기록 / `UNIQUE(article_id, user_id)` |
-| `article_interests` | 기사와 관심사의 연결 / `UNIQUE(article_id, interest_id)` |
+| users | 사용자 계정 및 회원 정보 관리 |
+| interests | 관심사 정보 및 구독자 수 관리 |
+| interest_keywords | 관심사별 검색 키워드 관리 |
+| subscriptions | 사용자와 관심사의 구독 관계 관리 |
+| articles | 외부에서 수집한 뉴스 기사 관리 |
+| article_interests | 뉴스 기사와 관심사의 연결 정보 관리 |
+| article_views | 사용자별 기사 조회 기록 관리 |
+| comments | 기사에 등록된 댓글 관리 |
+| comment_likes | 사용자별 댓글 좋아요 관리 |
+| notifications | 관심사 및 댓글 관련 알림 관리 |
 
-`user_id`와 `interest_id`는 UUID 기반 논리적 참조입니다. 다른 도메인 테이블에 대한 외래 키 제약은 적용하지 않은 상태이며, 통합 ERD 및 도메인 간 관계는 팀 연동 과정에서 확정합니다.
+### 3. 데이터 정합성 및 제약조건
 
-### Spring Batch 메타데이터
+| 테이블 | UNIQUE 제약조건 | 목적 |
+| --- | --- | --- |
+| users | email | 중복 회원가입 방지 |
+| interests | name | 동일한 관심사 이름 등록 방지 |
+| subscriptions | interest_id, user_id | 중복 구독 방지 |
+| articles | source_url | 동일 기사 중복 저장 방지 |
+| article_interests | article_id, interest_id | 기사와 관심사의 중복 연결 방지 |
+| article_views | article_id, user_id | 동일 사용자의 중복 조회 기록 방지 |
+| comment_likes | comment_id, user_id | 중복 좋아요 방지 |
+
+- PK와 FK를 활용하여 엔티티 식별 및 연관관계를 관리합니다.
+- UNIQUE 제약조건을 활용하여 중복 데이터 저장을 방지합니다.
+- 다른 도메인 간에는 UUID 기반의 논리적 참조를 사용합니다.
+- 사용자, 뉴스 기사, 댓글은 논리 삭제를 지원합니다.
+- 알림은 resource_type과 resource_id를 사용하여
+  관심사(INTEREST) 또는 댓글(COMMENT)을 참조합니다.
+- 논리적 참조에는 물리적인 외래 키 제약조건이 적용되지 않습니다.
+
+### 4. Spring Batch 메타데이터 ERD
+
+뉴스 자동 수집, 기사 백업 및 알림 정리 작업의
+실행 이력과 상태를 관리하기 위해 Spring Batch 표준
+메타데이터 테이블을 사용합니다.
 
 ```mermaid
 erDiagram
-    BATCH_JOB_INSTANCE ||--o{ BATCH_JOB_EXECUTION : "실행"
-    BATCH_JOB_EXECUTION ||--o{ BATCH_JOB_EXECUTION_PARAMS : "매개변수"
+    BATCH_JOB_INSTANCE ||..o{ BATCH_JOB_EXECUTION : "실행"
+    BATCH_JOB_EXECUTION ||..o{ BATCH_JOB_EXECUTION_PARAMS : "실행 매개변수"
+    BATCH_JOB_EXECUTION ||..o{ BATCH_STEP_EXECUTION : "세부 작업"
     BATCH_JOB_EXECUTION ||--o| BATCH_JOB_EXECUTION_CONTEXT : "실행 상태"
-    BATCH_JOB_EXECUTION ||--o{ BATCH_STEP_EXECUTION : "세부 작업"
     BATCH_STEP_EXECUTION ||--o| BATCH_STEP_EXECUTION_CONTEXT : "세부 상태"
+
+    BATCH_JOB_INSTANCE {
+        bigint job_instance_id PK
+        bigint version
+        varchar job_name
+        varchar job_key
+    }
+
+    BATCH_JOB_EXECUTION {
+        bigint job_execution_id PK
+        bigint job_instance_id FK
+        bigint version
+        timestamp create_time
+        timestamp start_time
+        timestamp end_time
+        varchar status
+        varchar exit_code
+        varchar exit_message
+        timestamp last_updated
+    }
+
+    BATCH_JOB_EXECUTION_PARAMS {
+        bigint job_execution_id FK
+        varchar parameter_name
+        varchar parameter_type
+        varchar parameter_value
+        char identifying
+    }
+
+    BATCH_JOB_EXECUTION_CONTEXT {
+        bigint job_execution_id PK, FK
+        varchar short_context
+        text serialized_context
+    }
+
+    BATCH_STEP_EXECUTION {
+        bigint step_execution_id PK
+        bigint job_execution_id FK
+        bigint version
+        varchar step_name
+        timestamp create_time
+        timestamp start_time
+        timestamp end_time
+        varchar status
+        bigint commit_count
+        bigint read_count
+        bigint filter_count
+        bigint write_count
+        bigint read_skip_count
+        bigint write_skip_count
+        bigint process_skip_count
+        bigint rollback_count
+        varchar exit_code
+        varchar exit_message
+        timestamp last_updated
+    }
+
+    BATCH_STEP_EXECUTION_CONTEXT {
+        bigint step_execution_id PK, FK
+        varchar short_context
+        text serialized_context
+    }
 ```
 
-Spring Batch 표준 PostgreSQL 메타데이터 테이블 6개와 Sequence 3개를 사용합니다. 기사 도메인과는 별도의 실행 이력 관리 구조이며 직접적인 외래 키 관계는 없습니다.
+| 테이블 | 역할 |
+| --- | --- |
+| BATCH_JOB_INSTANCE | Job 인스턴스 관리 |
+| BATCH_JOB_EXECUTION | Job 실행 이력 및 결과 관리 |
+| BATCH_JOB_EXECUTION_PARAMS | Job 실행 매개변수 관리 |
+| BATCH_JOB_EXECUTION_CONTEXT | Job 실행 컨텍스트 관리 |
+| BATCH_STEP_EXECUTION | Step 실행 이력 및 처리 건수 관리 |
+| BATCH_STEP_EXECUTION_CONTEXT | Step 실행 컨텍스트 관리 |
 
-- 초기화 SQL: `src/main/resources/db/batch/schema-postgresql.sql`
-- 기존 테이블과 Sequence를 유지하도록 `IF NOT EXISTS` 적용
-- Spring Boot 시작 시 초기화 SQL을 실행하도록 구성
+- Spring Batch 표준 메타데이터 테이블 6개 사용
+- ID 생성을 위한 Sequence 3개 사용
+- Job 이름과 Job Key에 복합 UNIQUE 제약조건 적용
+- Job 및 Step 실행 상태, 처리 결과, 실패 원인 관리
+- 서비스 테이블과 배치 메타데이터 테이블 분리
 
-신규 DB에서의 자동 초기화 및 실제 Job 실행 이력 저장은 통합 검증 대상입니다. 운영 환경의 스키마 변경에는 별도의 마이그레이션 정책이 필요합니다.
+초기화 SQL 경로:
 
+`src/main/resources/db/batch/schema-postgresql.sql`
+
+### 5. MongoDB 사용자 활동 내역
+
+사용자 활동 내역 관리를 위해 MongoDB 환경을 구성합니다.
+
+- 사용자 활동 내역 조회
+- 관심사 구독 활동 관리
+- 기사 조회 활동 관리
+- 댓글 작성 및 좋아요 활동 관리
+
+현재 MongoDB 연결 환경이 구성되어 있으며,
+실제 Document 및 Collection 구조는 구현 완료 후 반영합니다.
+
+### 6. 뉴스 기사 백업 및 복구
+
+Spring Batch와 Scheduler를 활용하여 PostgreSQL에
+저장된 뉴스 기사를 발행일별로 백업합니다.
+
+```mermaid
+flowchart LR
+    S[Spring Scheduler] --> B[Spring Batch]
+    B --> BS[ArticleBackupService]
+    PG[(PostgreSQL)] --> BS
+    BS --> ST[ArticleBackupStorage]
+    ST --> L[Local JSON Storage]
+
+    L --> RS[ArticleRestoreService]
+    RS --> PG
+
+    ST -. 추후 연동 .-> S3[(AWS S3)]
+```
+
+백업 파일 저장 경로:
+
+`backups/articles/YYYY-MM-DD.json`
+
+- 발행일 기준 기사 데이터 백업
+- 기존 백업 데이터 유지 및 중복 방지
+- 유실 기사 및 유효한 관심사 연결 정보 복구
+- 원본 기사 URL 기반 중복 복구 방지
+- 저장소 인터페이스를 통한 AWS S3 확장 지원
+
+백업 데이터는 별도의 PostgreSQL 테이블을 생성하지 않고
+현재 로컬 JSON 파일로 관리합니다.
+AWS S3 연동은 추후 진행합니다.
 ## 프로젝트 구조
 
 도메인 단위로 패키지를 구성하고, 각 도메인 내부에서 Controller, Service, Repository, Entity 및 DTO의 책임을 분리합니다.
 
 ```text
-src/main/
-├── java/com/sprint/mission/sb15monewteam02/
-│   ├── common/           # 공통 설정, 예외 처리 등
-│   └── article/          # 뉴스 기사 도메인
-│       ├── controller/   # 기사 REST API
-│       ├── service/      # 기사 비즈니스 로직
-│       ├── repository/   # JPA 저장 및 조회
-│       ├── entity/       # 기사 및 기사 조회 기록
-│       ├── dto/          # 요청 및 응답 데이터
-│       ├── exception/    # 기사 관련 예외
-│       └── collection/   # 뉴스 수집 및 배치
-│           ├── client/   # Naver API, RSS 연동
-│           ├── dto/      # 외부 뉴스 데이터
-│           ├── filter/   # 관심사 키워드 필터링
-│           ├── mapper/   # 기사 데이터 변환
-│           ├── service/  # 관심사 조회, 수집 및 저장
-│           └── batch/    # 뉴스 수집 Tasklet 등
-└── resources/
-    ├── application.yaml
-    ├── application-dev.yaml
-    ├── application-prod.yaml
-    ├── db/batch/schema-postgresql.sql
-    └── static/           # 프론트엔드 정적 리소스
+sb15-monew-team02/
+├── frontend/                 # React 프론트엔드
+│   ├── public/
+│   └── src/
+│       ├── api/              # 백엔드 API 연동
+│       ├── app/              # 라우팅 및 레이아웃
+│       ├── assets/           # 이미지 및 아이콘
+│       ├── features/         # 도메인별 화면 및 기능
+│       ├── shared/           # 공통 컴포넌트 및 유틸리티
+│       ├── styles/
+│       └── types/
+│
+├── src/
+│   ├── main/
+│   │   ├── java/com/sprint/mission/sb15monewteam02/
+│   │   │   │
+│   │   │   ├── common/               # 공통 기능
+│   │   │   │   ├── config/
+│   │   │   │   ├── dto/
+│   │   │   │   ├── exception/
+│   │   │   │   └── logging/
+│   │   │   │
+│   │   │   ├── user/                 # 사용자 관리
+│   │   │   │   ├── controller/
+│   │   │   │   ├── dto/
+│   │   │   │   ├── entity/
+│   │   │   │   ├── repository/
+│   │   │   │   └── service/
+│   │   │   │
+│   │   │   ├── interest/             # 관심사 및 구독
+│   │   │   │   ├── controller/
+│   │   │   │   ├── dto/
+│   │   │   │   ├── entity/
+│   │   │   │   ├── repository/
+│   │   │   │   └── service/
+│   │   │   │
+│   │   │   ├── article/              # 뉴스 기사 관리
+│   │   │   │   ├── controller/
+│   │   │   │   ├── dto/
+│   │   │   │   ├── entity/
+│   │   │   │   ├── exception/
+│   │   │   │   ├── repository/
+│   │   │   │   ├── service/
+│   │   │   │   ├── collection/       # 뉴스 수집 및 자동화
+│   │   │   │   │   ├── batch/
+│   │   │   │   │   ├── client/
+│   │   │   │   │   ├── dto/
+│   │   │   │   │   ├── filter/
+│   │   │   │   │   ├── mapper/
+│   │   │   │   │   ├── metrics/
+│   │   │   │   │   └── service/
+│   │   │   │   └── backup/           # 기사 백업 및 복구
+│   │   │   │       ├── batch/
+│   │   │   │       ├── dto/
+│   │   │   │       ├── service/
+│   │   │   │       └── storage/
+│   │   │   │
+│   │   │   ├── comment/              # 댓글 및 좋아요
+│   │   │   │   ├── controller/
+│   │   │   │   ├── dto/
+│   │   │   │   ├── entity/
+│   │   │   │   ├── event/
+│   │   │   │   ├── exception/
+│   │   │   │   ├── mapper/
+│   │   │   │   ├── port/
+│   │   │   │   ├── repository/
+│   │   │   │   └── service/
+│   │   │   │
+│   │   │   ├── notification/         # 알림 관리
+│   │   │   │   ├── batch/
+│   │   │   │   ├── controller/
+│   │   │   │   ├── dto/
+│   │   │   │   ├── entity/
+│   │   │   │   ├── exception/
+│   │   │   │   ├── listener/
+│   │   │   │   ├── repository/
+│   │   │   │   └── service/
+│   │   │   │
+│   │   │   └── Sb15MonewTeam02Application.java
+│   │   │
+│   │   └── resources/
+│   │       ├── application.yaml
+│   │       ├── application-dev.yaml
+│   │       ├── application-prod.yaml
+│   │       ├── logback-spring.xml
+│   │       ├── db/
+│   │       │   └── batch/
+│   │       │       └── schema-postgresql.sql
+│   │       └── static/               # 프론트엔드 정적 리소스
+│   │
+│   └── test/
+│       ├── java/com/sprint/mission/sb15monewteam02/
+│       │   ├── article/
+│       │   │   ├── backup/
+│       │   │   ├── collection/
+│       │   │   ├── controller/
+│       │   │   ├── entity/
+│       │   │   ├── repository/
+│       │   │   └── service/
+│       │   ├── comment/
+│       │   ├── common/
+│       │   ├── interest/
+│       │   └── notification/
+│       └── resources/
+│           └── application.properties
+│
+├── gradle/
+├── .env.example
+├── .gitignore
+├── build.gradle
+├── settings.gradle
+├── Dockerfile
+├── docker-compose.yml
+├── gradlew
+├── gradlew.bat
+└── README.md
 ```
 
 뉴스 기사 담당 영역을 중심으로 표시한 구조입니다. 사용자, 관심사, 활동 내역, 댓글, 알림 및 백업·복구 도메인의 전체 패키지 구조는 팀 통합에 따라 확정합니다.
@@ -383,6 +913,9 @@ JUnit과 Mockito를 이용해 서비스 비즈니스 로직, 예외 처리 및 �
 | 외부 뉴스 수집 | 뉴스 변환, 키워드 매칭, 수집·저장 실패 대응 |
 | Batch / Scheduler | Tasklet 실행 흐름, Job 실행 요청 및 예외 처리 |
 | Monitoring | 실행 결과 기록 및 커스텀 메트릭 |
+| Backup Storage | JSON 파일 저장, 조회 및 갱신 |
+| Backup Service | 날짜별 백업, 기존 데이터 유지 및 중복 방지 |
+| Restore Service | 유실 기사 복구, 중복 복구 방지 및 날짜 검증 |
 
 네이버 API 실제 호출은 선택적으로 실행하는 테스트로 검증하며, 외부 RSS 테스트는 네트워크 및 제공처 상태의 영향을 받습니다. 외부 API를 모킹하는 단위 테스트는 실제 네트워크를 사용하지 않습니다.
 
