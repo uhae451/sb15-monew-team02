@@ -12,10 +12,10 @@ import com.sprint.mission.sb15monewteam02.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.Optional;
 import java.util.UUID;
-
+import com.sprint.mission.sb15monewteam02.user.event.UserHardDeletedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import static com.sprint.mission.sb15monewteam02.common.exception.ErrorCode.DUPLICATE_EMAIL;
 
 @Service
@@ -23,6 +23,7 @@ import static com.sprint.mission.sb15monewteam02.common.exception.ErrorCode.DUPL
 @Transactional(readOnly = true)
 public class UserService {
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
     //사용자 회원 가입 서비스 구현
     @Transactional
     public UserDto create(UserCreateRequest request){
@@ -73,6 +74,7 @@ public class UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(UserNotFoundException::new);
         userRepository.delete(user);
+        eventPublisher.publishEvent(new UserHardDeletedEvent(userId));
     }
     // 논리 삭제되지 않은 사용자 조회
     private User findActiveUser(UUID userId) {
