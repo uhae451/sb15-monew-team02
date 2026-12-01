@@ -1,3 +1,5 @@
 spring:
   application:
     name: sb15-monew-team02
+  mongodb:
+    uri: mongodb://monew:monew@localhost:27017/monew?authSource=admin

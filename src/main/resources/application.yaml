@@ -46,6 +46,6 @@ monew:
     storage: local
     local:
       path: ./backups/articles
-  scheduler:
-    enabled: true
-    cron: "0 30 * * * *"
+    scheduler:
+      enabled: true
+      cron: "0 30 * * * *"

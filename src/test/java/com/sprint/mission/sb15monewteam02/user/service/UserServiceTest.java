@@ -1,4 +1,4 @@
-package com.sprint.mission.sb15monewteam02;
+package com.sprint.mission.sb15monewteam02.user.service;
 import com.sprint.mission.sb15monewteam02.common.exception.DuplicateEmailException;
 import com.sprint.mission.sb15monewteam02.common.exception.InvalidCredentialsException;
 import com.sprint.mission.sb15monewteam02.common.exception.UserNotFoundException;
@@ -7,6 +7,7 @@ import com.sprint.mission.sb15monewteam02.user.dto.UserDto;
 import com.sprint.mission.sb15monewteam02.user.dto.UserLoginRequest;
 import com.sprint.mission.sb15monewteam02.user.dto.UserUpdateRequest;
 import com.sprint.mission.sb15monewteam02.user.entity.User;
+import com.sprint.mission.sb15monewteam02.user.event.UserHardDeletedEvent;
 import com.sprint.mission.sb15monewteam02.user.repository.UserRepository;
 import com.sprint.mission.sb15monewteam02.user.service.UserService;
 import org.junit.jupiter.api.DisplayName;
@@ -17,6 +18,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -37,6 +39,9 @@ class UserServiceTest {
 
     @Mock
     private UserRepository userRepository;   // 가짜 Repository (DB에 접근하지 않음)
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;   // 가짜 이벤트 발행기 (물리 삭제 이벤트 발행 여부 검증용)
 
     @InjectMocks
     private UserService userService;         // 위 가짜 Repository를 주입받은 진짜 Service
@@ -246,6 +251,23 @@ class UserServiceTest {
         }
 
         @Test
+        @DisplayName("삭제하면 UserHardDeletedEvent를 발행한다 (MongoDB 활동 내역 삭제용)")
+        void publishesHardDeletedEvent() {
+            // given
+            User user = new User("test@example.com", "테스터", "password123");
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            // when
+            userService.hardDelete(userId);
+
+            // then: publishEvent에 넘어간 이벤트를 붙잡아서, 삭제한 사용자의 id가 담겼는지 확인
+            // → 실제 MongoDB 삭제는 활동 내역 리스너가 PostgreSQL 커밋 후에 처리한다
+            ArgumentCaptor<UserHardDeletedEvent> captor = ArgumentCaptor.forClass(UserHardDeletedEvent.class);
+            then(eventPublisher).should().publishEvent(captor.capture());
+            assertThat(captor.getValue().userId()).isEqualTo(userId);
+        }
+
+        @Test
         @DisplayName("논리 삭제된 사용자도 물리 삭제할 수 있다")
         void success_deletedUser() {
             User user = new User("test@example.com", "테스터", "password123");
@@ -265,6 +287,8 @@ class UserServiceTest {
             assertThatThrownBy(() -> userService.hardDelete(userId))
                     .isInstanceOf(UserNotFoundException.class);
             then(userRepository).should(never()).delete(any());
+            // 삭제하지 않았으므로 이벤트도 발행하지 않는다
+            then(eventPublisher).should(never()).publishEvent(any());
         }
     }
 }

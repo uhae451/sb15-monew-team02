@@ -44,6 +44,8 @@ public enum ErrorCode {
   // 기사 관련 예외 코드
   ARTICLE_NOT_FOUND("ART_001", "기사를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
   DUPLICATE_ARTICLE("ART_002", "이미 등록된 기사입니다.", HttpStatus.CONFLICT),
+  // 알림(NTF)
+  NOTIFICATION_NOT_FOUND("NTF_001", "알림을 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
   ;
 
 
