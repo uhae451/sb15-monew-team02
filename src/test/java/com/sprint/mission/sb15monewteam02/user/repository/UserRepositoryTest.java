@@ -1,4 +1,4 @@
-package com.sprint.mission.sb15monewteam02;
+package com.sprint.mission.sb15monewteam02.user.repository;
 
 
 import com.sprint.mission.sb15monewteam02.user.entity.User;
