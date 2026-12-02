@@ -1,0 +1,294 @@
+package com.sprint.mission.sb15monewteam02.user.service;
+import com.sprint.mission.sb15monewteam02.common.exception.DuplicateEmailException;
+import com.sprint.mission.sb15monewteam02.common.exception.InvalidCredentialsException;
+import com.sprint.mission.sb15monewteam02.common.exception.UserNotFoundException;
+import com.sprint.mission.sb15monewteam02.user.dto.UserCreateRequest;
+import com.sprint.mission.sb15monewteam02.user.dto.UserDto;
+import com.sprint.mission.sb15monewteam02.user.dto.UserLoginRequest;
+import com.sprint.mission.sb15monewteam02.user.dto.UserUpdateRequest;
+import com.sprint.mission.sb15monewteam02.user.entity.User;
+import com.sprint.mission.sb15monewteam02.user.event.UserHardDeletedEvent;
+import com.sprint.mission.sb15monewteam02.user.repository.UserRepository;
+import com.sprint.mission.sb15monewteam02.user.service.UserService;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.never;
+
+/**
+ * UserService 단위 테스트
+ * - 스프링을 띄우지 않고, Repository는 가짜(Mock)로 대체해서 Service 로직만 검증한다.
+ */
+@ExtendWith(MockitoExtension.class)
+class UserServiceTest {
+
+    @Mock
+    private UserRepository userRepository;   // 가짜 Repository (DB에 접근하지 않음)
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;   // 가짜 이벤트 발행기 (물리 삭제 이벤트 발행 여부 검증용)
+
+    @InjectMocks
+    private UserService userService;         // 위 가짜 Repository를 주입받은 진짜 Service
+
+    @Nested
+    @DisplayName("회원가입")
+    class Create {
+
+        private final UserCreateRequest request =
+                new UserCreateRequest("test@example.com", "테스터", "password123");
+
+        @Test
+        @DisplayName("성공하면 사용자를 저장하고 UserDto를 반환한다")
+        void success() {
+            // given: 중복 이메일이 없고, save는 받은 객체를 그대로 돌려준다고 가정
+            given(userRepository.existsByEmail("test@example.com")).willReturn(false);
+            given(userRepository.save(any(User.class)))
+                    .willAnswer(invocation -> invocation.getArgument(0));
+
+            // when
+            UserDto result = userService.create(request);
+
+            // then
+            assertThat(result.email()).isEqualTo("test@example.com");
+            assertThat(result.nickname()).isEqualTo("테스터");
+            then(userRepository).should().save(any(User.class));
+        }
+
+        @Test
+        @DisplayName("저장되는 User에는 요청값이 그대로 담기고, 삭제 시각은 비어 있다")
+        void savedUserHasRequestValues() {
+            // given
+            given(userRepository.existsByEmail(any())).willReturn(false);
+            given(userRepository.save(any(User.class)))
+                    .willAnswer(invocation -> invocation.getArgument(0));
+
+            // when
+            userService.create(request);
+
+            // then: save()에 실제로 넘어간 User 객체를 붙잡아서 내용 확인
+            ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+            then(userRepository).should().save(captor.capture());
+            User savedUser = captor.getValue();
+
+            assertThat(savedUser.getEmail()).isEqualTo("test@example.com");
+            assertThat(savedUser.getNickname()).isEqualTo("테스터");
+            assertThat(savedUser.getCreatedAt()).isNotNull();
+            assertThat(savedUser.getDeletedAt()).isNull();   // 가입 직후는 활성 사용자
+        }
+
+        @Test
+        @DisplayName("이미 가입된 이메일이면 DuplicateEmailException이 발생하고 저장하지 않는다")
+        void fail_duplicateEmail() {
+            // given
+            given(userRepository.existsByEmail("test@example.com")).willReturn(true);
+
+            // when & then
+            assertThatThrownBy(() -> userService.create(request))
+                    .isInstanceOf(DuplicateEmailException.class);
+
+            then(userRepository).should(never()).save(any());
+        }
+    }
+    @Nested
+    @DisplayName("로그인")
+    class login{
+        private final UserLoginRequest request =
+                new UserLoginRequest("test@example.com", "password123");
+        @Test
+        @DisplayName(("이메일과 비밀번호가 맞으면 UserDto를 반환한다"))
+        void success(){
+            User user = new User("test@example.com", "test", "password123");
+            // given
+            given(userRepository.findByEmail("test@example.com")).willReturn(Optional.of(user));
+            // when
+            UserDto result = userService.login(request);
+            // then
+            assertThat(result.email()).isEqualTo("test@example.com");
+        }
+        @Test
+        @DisplayName("존재하지 않는 이메일이면 InvalidCredentialsException이 발생한다")
+        void fail_emailNotFound() {
+            // given
+            given(userRepository.findByEmail(any())).willReturn(Optional.empty());
+            // when then
+            assertThatThrownBy(() -> userService.login(request))
+                    .isInstanceOf(InvalidCredentialsException.class);
+        }
+
+        @Test
+        @DisplayName("비밀번호가 틀리면 InvalidCredentialsException이 발생한다")
+        void fail_wrongPassword() {
+            User user = new User("test@example.com", "테스터", "different-pw");
+            // given
+            given(userRepository.findByEmail(any())).willReturn(Optional.of(user));
+            // when then
+            assertThatThrownBy(() -> userService.login(request))
+                    .isInstanceOf(InvalidCredentialsException.class);
+        }
+        @Test
+        @DisplayName("논리 삭제된 사용자는 로그인할 수 없다")
+        void fail_deletedUser() {
+            User user = new User("test@example.com", "테스터", "password123");
+            user.delete();
+            // given
+            given(userRepository.findByEmail(any())).willReturn(Optional.of(user));
+            // when then
+            assertThatThrownBy(() -> userService.login(request))
+                    .isInstanceOf(InvalidCredentialsException.class);
+        }
+    }
+
+
+    @Nested
+    @DisplayName("사용자 정보 수정")
+    class Update {
+        private final UUID userId = UUID.randomUUID();
+        private final UserUpdateRequest request = new UserUpdateRequest("새닉네임");
+
+        @Test
+        @DisplayName("닉네임을 수정하면 수정된 UserDto를 반환한다")
+        void success() {
+            // given
+            User user = new User("test@example.com", "테스터", "password123");
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+            // when
+            UserDto result = userService.update(userId, request);
+            // then
+            assertThat(result.nickname()).isEqualTo("새닉네임");
+            assertThat(user.getNickname()).isEqualTo("새닉네임");   // 엔티티 자체가 바뀌어야 변경 감지로 저장된다
+        }
+
+        @Test
+        @DisplayName("존재하지 않는 사용자면 UserNotFoundException이 발생한다")
+        void fail_userNotFound() {
+            given(userRepository.findById(userId)).willReturn(Optional.empty());
+
+            assertThatThrownBy(() -> userService.update(userId, request))
+                    .isInstanceOf(UserNotFoundException.class);
+        }
+
+        @Test
+        @DisplayName("논리 삭제된 사용자는 수정할 수 없다")
+        void fail_deletedUser() {
+            User user = new User("test@example.com", "테스터", "password123");
+            user.delete();
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            assertThatThrownBy(() -> userService.update(userId, request))
+                    .isInstanceOf(UserNotFoundException.class);
+            assertThat(user.getNickname()).isEqualTo("테스터");
+        }
+    }
+
+    @Nested
+    @DisplayName("사용자 논리 삭제")
+    class SoftDelete {
+        private final UUID userId = UUID.randomUUID();
+
+        @Test
+        @DisplayName("삭제하면 deletedAt이 기록된다")
+        void success() {
+            User user = new User("test@example.com", "테스터", "password123");
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            userService.softDelete(userId);
+
+            assertThat(user.isDeleted()).isTrue();
+            then(userRepository).should(never()).delete(any());   // 행은 남아 있어야 한다
+        }
+
+        @Test
+        @DisplayName("존재하지 않는 사용자면 UserNotFoundException이 발생한다")
+        void fail_userNotFound() {
+            given(userRepository.findById(userId)).willReturn(Optional.empty());
+
+            assertThatThrownBy(() -> userService.softDelete(userId))
+                    .isInstanceOf(UserNotFoundException.class);
+        }
+
+        @Test
+        @DisplayName("이미 논리 삭제된 사용자면 UserNotFoundException이 발생한다")
+        void fail_alreadyDeleted() {
+            User user = new User("test@example.com", "테스터", "password123");
+            user.delete();
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            assertThatThrownBy(() -> userService.softDelete(userId))
+                    .isInstanceOf(UserNotFoundException.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("사용자 물리 삭제")
+    class HardDelete {
+        private final UUID userId = UUID.randomUUID();
+
+        @Test
+        @DisplayName("삭제하면 Repository에서 사용자를 지운다")
+        void success() {
+            User user = new User("test@example.com", "테스터", "password123");
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            userService.hardDelete(userId);
+
+            then(userRepository).should().delete(user);
+        }
+
+        @Test
+        @DisplayName("삭제하면 UserHardDeletedEvent를 발행한다 (MongoDB 활동 내역 삭제용)")
+        void publishesHardDeletedEvent() {
+            // given
+            User user = new User("test@example.com", "테스터", "password123");
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            // when
+            userService.hardDelete(userId);
+
+            // then: publishEvent에 넘어간 이벤트를 붙잡아서, 삭제한 사용자의 id가 담겼는지 확인
+            // → 실제 MongoDB 삭제는 활동 내역 리스너가 PostgreSQL 커밋 후에 처리한다
+            ArgumentCaptor<UserHardDeletedEvent> captor = ArgumentCaptor.forClass(UserHardDeletedEvent.class);
+            then(eventPublisher).should().publishEvent(captor.capture());
+            assertThat(captor.getValue().userId()).isEqualTo(userId);
+        }
+
+        @Test
+        @DisplayName("논리 삭제된 사용자도 물리 삭제할 수 있다")
+        void success_deletedUser() {
+            User user = new User("test@example.com", "테스터", "password123");
+            user.delete();
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            userService.hardDelete(userId);
+
+            then(userRepository).should().delete(user);
+        }
+
+        @Test
+        @DisplayName("존재하지 않는 사용자면 UserNotFoundException이 발생하고 삭제하지 않는다")
+        void fail_userNotFound() {
+            given(userRepository.findById(userId)).willReturn(Optional.empty());
+
+            assertThatThrownBy(() -> userService.hardDelete(userId))
+                    .isInstanceOf(UserNotFoundException.class);
+            then(userRepository).should(never()).delete(any());
+            // 삭제하지 않았으므로 이벤트도 발행하지 않는다
+            then(eventPublisher).should(never()).publishEvent(any());
+        }
+    }
+}

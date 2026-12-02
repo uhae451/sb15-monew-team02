@@ -1,3 +1,6 @@
 spring:
   application:
     name: sb15-monew-team02
+
+  mongodb:
+    uri: ${SPRING_MONGODB_URI}

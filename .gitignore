@@ -16,6 +16,9 @@ build/
 bin/
 !**/src/main/**/bin/
 !**/src/test/**/bin/
+.env
+.env.*
+!.env.example
 
 ### IntelliJ IDEA ###
 .idea
@@ -40,3 +43,9 @@ out/
 /frontend/node_modules/
 /frontend/dist/
 .DS_Store
+
+### Logs ###
+logs/
+
+### Article backup files ###
+backups/
