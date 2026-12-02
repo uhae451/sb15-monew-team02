@@ -111,6 +111,8 @@ class CommentServiceTest {
     assertThat(response.content()).isEqualTo("좋은 기사네요.");
     assertThat(response.likeCount()).isZero();
     assertThat(response.likedByMe()).isFalse();
+    verify(commentRepository).flush();
+    verify(articleReader).syncCommentCount(any(UUID.class), any());
     verify(eventPublisher).publishCommentCreated(any(CommentCreatedEvent.class));
   }
 
@@ -254,6 +256,8 @@ class CommentServiceTest {
     assertThat(comment.getDeletedAt()).isNotNull();
     verify(commentLikeRepository, never()).deleteAllByCommentId(any());
     verify(commentRepository, never()).delete(any());
+    verify(commentRepository).flush();
+    verify(articleReader).syncCommentCount(any(UUID.class), any());
     verify(eventPublisher).publishCommentDeleted(any(CommentDeletedEvent.class));
   }
 
@@ -272,6 +276,8 @@ class CommentServiceTest {
 
     verify(commentLikeRepository).deleteAllByCommentId(commentId);
     verify(commentRepository).delete(comment);
+    verify(commentRepository).flush();
+    verify(articleReader).syncCommentCount(any(UUID.class), any());
     verify(eventPublisher).publishCommentHardDeleted(any(CommentHardDeletedEvent.class));
   }
 
