@@ -16,6 +16,7 @@ spring:
 
   # MongoDB UUID 설정
   mongodb:
+    uri: ${MONGODB_URI}
     representation:
       uuid: standard
 
@@ -49,3 +50,6 @@ monew:
     scheduler:
       enabled: true
       cron: "0 30 * * * *"
+  news:
+    scheduler:
+      enabled: true
