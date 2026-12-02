@@ -84,11 +84,11 @@ export default function NotificationsPanel({
 
         {/* Summary */}
         <div className="flex items-baseline justify-between w-full px-2 mb-2.5">
-          <span className="text-16-m text-gray-600">총 {total}건</span>
+          <span className="text-16-m text-gray-600">읽지 않은 알림 {total}건</span>
           <button
             className="text-16-sb text-cyan-500 disabled:text-gray-400"
             onClick={() => void confirmAll()}
-            disabled={items.length === 0}
+            disabled={total === 0}
           >
             모두 확인
           </button>

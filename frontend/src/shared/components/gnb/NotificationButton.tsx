@@ -19,8 +19,12 @@ export default function NotificationButton({
   const { userId } = useAuthInfo();
   const uid = userId! as UserId;
 
-  const { items } = useNotifications({ userId: uid, pageSize });
-  const hasUnread = useMemo(() => items.some((n) => !n.confirmed), [items]);
+  const { items, total } = useNotifications({ userId: uid, pageSize });
+  // 읽은 알림도 목록에 남으므로 안읽은 알림 수(total)로 판단한다.
+  const hasUnread = useMemo(
+    () => total > 0 || items.some((n) => !n.confirmed),
+    [items, total],
+  );
   const iconSrc = hasUnread ? unleadBellIconUrl : leadBellIconUrl;
   const ariaLabel = hasUnread ? "읽지 않은 알림 있음" : "읽지 않은 알림 없음";
 

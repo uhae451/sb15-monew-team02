@@ -30,9 +30,9 @@ public class NotificationService {
   private final NotificationRepository notificationRepository;
   private final UserRepository userRepository;
 
-  // 확인하지 않은 알림 목록 (최신순, 커서 페이지네이션)
+  // 알림 목록 (읽음/안읽음 모두, 최신순, 커서 페이지네이션). totalElements는 안읽은 알림 수다.
   @Transactional(readOnly = true)
-  public CursorPageResponse<NotificationDto> getUnconfirmedNotifications(
+  public CursorPageResponse<NotificationDto> getNotifications(
       UUID userId,
       String cursor,
       Instant after,
@@ -43,8 +43,8 @@ public class NotificationService {
     Limit fetchLimit = Limit.of(limit + 1);
 
     List<Notification> fetched = cursorCreatedAt == null
-        ? notificationRepository.findUnconfirmed(userId, fetchLimit)
-        : notificationRepository.findUnconfirmedBefore(userId, cursorCreatedAt, fetchLimit);
+        ? notificationRepository.findAllByUser(userId, fetchLimit)
+        : notificationRepository.findAllByUserBefore(userId, cursorCreatedAt, fetchLimit);
 
     boolean hasNext = fetched.size() > limit;
     List<Notification> page = hasNext ? fetched.subList(0, limit) : fetched;

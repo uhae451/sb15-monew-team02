@@ -65,9 +65,16 @@ export const useNotifications = ({
 
   const confirmOne = useCallback(
     async (id: NotificationId) => {
-      // 낙관적 제거 + 실패 시 동기화
+      // 목록에서 빼지 않고 읽음으로만 표시한다. 실패하면 되돌린다.
+      const target = items.find((n) => n.id === id);
+      if (!target || target.confirmed) return;
       const snapshot = { items, total };
-      setItems((prev) => prev.filter((n) => n.id !== id));
+      const confirmedAt = new Date().toISOString();
+      setItems((prev) =>
+        prev.map((n) =>
+          n.id === id ? { ...n, confirmed: true, updatedAt: confirmedAt } : n,
+        ),
+      );
       setTotal((t) => Math.max(0, t - 1));
       try {
         await checkNotifications(id, userId);
@@ -105,23 +112,23 @@ export const useNotifications = ({
   }, [userId, hasNext, loading, pageSize, nextCursor, nextAfter]);
 
   const confirmAll = useCallback(async () => {
-    const snapshot = { items, total, hasNext, nextCursor, nextAfter };
-    setItems([]);
+    // 목록은 그대로 두고 모두 읽음으로 표시한다. 실패하면 되돌린다.
+    const snapshot = { items, total };
+    const confirmedAt = new Date().toISOString();
+    setItems((prev) =>
+      prev.map((n) =>
+        n.confirmed ? n : { ...n, confirmed: true, updatedAt: confirmedAt },
+      ),
+    );
     setTotal(0);
-    setHasNext(false);
-    setNextCursor(null);
-    setNextAfter(null);
     try {
       await checkAllNotifications(userId);
     } catch (error) {
       setItems(snapshot.items);
       setTotal(snapshot.total);
-      setHasNext(snapshot.hasNext);
-      setNextCursor(snapshot.nextCursor);
-      setNextAfter(snapshot.nextAfter);
       setError(normalizeError(error).message);
     }
-  }, [items, total, hasNext, nextCursor, nextAfter, userId]);
+  }, [items, total, userId]);
 
   useEffect(() => {
     void refresh();

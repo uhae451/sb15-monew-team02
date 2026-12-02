@@ -49,13 +49,13 @@ class NotificationControllerTest {
   class 알림_목록_조회 {
 
     @Test
-    void 미확인_알림_목록과_커서_정보를_돌려준다() throws Exception {
+    void 알림_목록과_커서_정보를_돌려준다() throws Exception {
       UUID notificationId = UUID.randomUUID();
       UUID commentId = UUID.randomUUID();
       Instant createdAt = Instant.parse("2026-11-20T00:00:00Z");
       NotificationDto dto = new NotificationDto(notificationId, createdAt, createdAt, false, userId,
           "홍길동님이 나의 댓글을 좋아합니다.", ResourceType.COMMENT, commentId);
-      given(notificationService.getUnconfirmedNotifications(eq(userId), isNull(), isNull(), eq(20)))
+      given(notificationService.getNotifications(eq(userId), isNull(), isNull(), eq(20)))
           .willReturn(new CursorPageResponse<>(List.of(dto), createdAt.toString(), createdAt.toString(), 1, 3L, true));
 
       mockMvc.perform(get("/api/notifications")
@@ -81,7 +81,7 @@ class NotificationControllerTest {
     void cursor와_after를_서비스에_그대로_넘긴다() throws Exception {
       String cursor = "2026-11-20T00:00:10Z";
       Instant after = Instant.parse("2026-11-20T00:00:10Z");
-      given(notificationService.getUnconfirmedNotifications(userId, cursor, after, 20))
+      given(notificationService.getNotifications(userId, cursor, after, 20))
           .willReturn(new CursorPageResponse<>(List.of(), null, null, 0, 0L, false));
 
       mockMvc.perform(get("/api/notifications")
@@ -91,7 +91,7 @@ class NotificationControllerTest {
               .header(USER_HEADER, userId.toString()))
           .andExpect(status().isOk());
 
-      verify(notificationService).getUnconfirmedNotifications(userId, cursor, after, 20);
+      verify(notificationService).getNotifications(userId, cursor, after, 20);
     }
 
     @Test
@@ -124,7 +124,7 @@ class NotificationControllerTest {
               .header(USER_HEADER, userId.toString()))
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.code").value("CMN_400"));
-      verify(notificationService, never()).getUnconfirmedNotifications(any(), any(), any(), anyInt());
+      verify(notificationService, never()).getNotifications(any(), any(), any(), anyInt());
     }
 
     @Test
@@ -148,7 +148,7 @@ class NotificationControllerTest {
 
     @Test
     void cursor가_날짜_형식이_아니면_400_CMN_005() throws Exception {
-      given(notificationService.getUnconfirmedNotifications(userId, "abc", null, 20))
+      given(notificationService.getNotifications(userId, "abc", null, 20))
           .willThrow(new BusinessException(ErrorCode.INVALID_CURSOR));
 
       mockMvc.perform(get("/api/notifications")

@@ -1,6 +1,6 @@
 import NotificationsTypeIcon from "@/features/notifications/components/NotificationsTypeIcon";
 import NotificationContentText from "@/features/notifications/components/NotificationContentText";
-import closeIconUrl from "@/assets/icons/close-secondary-24.svg";
+import checkIconUrl from "@/assets/icons/check-default.svg";
 import { formatTimeAgo } from "@/shared/utils/formatTimeAgo";
 import type { NotificationsItem } from "@/api/notifications/types";
 
@@ -14,12 +14,16 @@ export default function NotificationCard({
   onConfirm,
 }: NotificationCardProps) {
   const timeText = formatTimeAgo(item.createdAt);
+  const isRead = item.confirmed;
 
   return (
     <article
-      className="flex items-center justify-between
-      w-full min-h-[80px] bg-white border border-gray-200 rounded-xl p-4 gap-2.5"
+      className={`flex items-center justify-between
+      w-full min-h-[80px] border rounded-xl p-4 gap-2.5 ${
+        isRead ? "bg-gray-50 border-gray-200 opacity-60" : "bg-white border-cyan-200"
+      }`}
       role="listitem"
+      aria-label={isRead ? "읽은 알림" : "읽지 않은 알림"}
     >
       <div className="flex items-start w-full">
         <NotificationsTypeIcon type={item.resourceType} className="mr-2" />
@@ -27,20 +31,27 @@ export default function NotificationCard({
         <div className="flex items-start justify-between w-full">
           <div className="flex flex-col gap-1">
             <NotificationContentText item={item} />
-            <p className="text-14-m text-gray-400">{timeText}</p>
+            <p className="text-14-m text-gray-400">
+              {timeText}
+              {isRead ? " · 읽음" : ""}
+            </p>
           </div>
 
-          <button
-            type="button"
-            aria-label="알림 제거"
-            title="알림 제거"
-            onClick={(e) => {
-              e.stopPropagation();
-              onConfirm(item.id);
-            }}
-          >
-            <img src={closeIconUrl} alt="" className="h-6" />
-          </button>
+          {!isRead && (
+            <button
+              type="button"
+              aria-label="읽음 처리"
+              title="읽음 처리"
+              className="flex items-center gap-1 shrink-0 text-14-m text-cyan-500"
+              onClick={(e) => {
+                e.stopPropagation();
+                onConfirm(item.id);
+              }}
+            >
+              <img src={checkIconUrl} alt="" className="h-4" />
+              읽음
+            </button>
+          )}
         </div>
       </div>
     </article>
