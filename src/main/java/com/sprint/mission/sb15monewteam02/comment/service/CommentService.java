@@ -66,6 +66,8 @@ public class CommentService {
     Comment saved = commentRepository.save(
         Comment.create(request.articleId(), request.userId(), request.content().trim())
     );
+    commentRepository.flush();
+    syncArticleCommentCount(saved.getArticleId());
 
     eventPublisher.publishCommentCreated(new CommentCreatedEvent(
         saved.getId(),
@@ -146,6 +148,8 @@ public class CommentService {
     Comment comment = findActiveComment(commentId);
 
     comment.softDelete();
+    commentRepository.flush();
+    syncArticleCommentCount(comment.getArticleId());
 
     eventPublisher.publishCommentDeleted(new CommentDeletedEvent(
         comment.getId(),
@@ -163,6 +167,8 @@ public class CommentService {
 
     int removedLikes = commentLikeRepository.deleteAllByCommentId(commentId);
     commentRepository.delete(comment);
+    commentRepository.flush();
+    syncArticleCommentCount(comment.getArticleId());
 
     eventPublisher.publishCommentHardDeleted(new CommentHardDeletedEvent(
         comment.getId(),
@@ -309,6 +315,13 @@ public class CommentService {
     return userReader.findActiveUser(userId)
         .map(UserSummary::nickname)
         .orElse(UNKNOWN_NICKNAME);
+  }
+
+  private void syncArticleCommentCount(UUID articleId) {
+    articleReader.syncCommentCount(
+        articleId,
+        () -> commentRepository.countByArticleIdAndDeletedFalse(articleId)
+    );
   }
 
   private record CursorTokens(String nextCursor, String nextAfter) {

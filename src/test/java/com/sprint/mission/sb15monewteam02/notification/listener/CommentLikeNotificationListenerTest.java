@@ -33,6 +33,7 @@ class CommentLikeNotificationListenerTest {
   private CommentLikeNotificationListener listener;
 
   private final UUID commentId = UUID.randomUUID();
+  private final UUID articleId = UUID.randomUUID();
   private final UUID likerId = UUID.randomUUID();
   private final UUID commentAuthorId = UUID.randomUUID();
 
@@ -42,7 +43,7 @@ class CommentLikeNotificationListenerTest {
 
     listener.handle(likedEvent());
 
-    verify(notificationService).createCommentLikeNotification(commentId, commentAuthorId, likerId, "홍길동");
+    verify(notificationService).createCommentLikeNotification(commentId, articleId, commentAuthorId, likerId, "홍길동");
   }
 
   @Test
@@ -51,7 +52,7 @@ class CommentLikeNotificationListenerTest {
 
     listener.handle(likedEvent());
 
-    verify(notificationService, never()).createCommentLikeNotification(any(), any(), any(), any());
+    verify(notificationService, never()).createCommentLikeNotification(any(), any(), any(), any(), any());
   }
 
   @Test
@@ -62,14 +63,14 @@ class CommentLikeNotificationListenerTest {
 
     listener.handle(likedEvent());
 
-    verify(notificationService, never()).createCommentLikeNotification(any(), any(), any(), any());
+    verify(notificationService, never()).createCommentLikeNotification(any(), any(), any(), any(), any());
   }
 
   @Test
   void 알림_생성에_실패해도_예외를_밖으로_던지지_않는다() {
     given(userRepository.findById(likerId)).willReturn(Optional.of(new User("liker@a.com", "홍길동", "pw")));
     willThrow(new RuntimeException("DB 오류"))
-        .given(notificationService).createCommentLikeNotification(any(), any(), any(), any());
+        .given(notificationService).createCommentLikeNotification(any(), any(), any(), any(), any());
 
     assertThatCode(() -> listener.handle(likedEvent())).doesNotThrowAnyException();
   }
@@ -78,7 +79,7 @@ class CommentLikeNotificationListenerTest {
   private CommentLikedEvent likedEvent() {
     Instant now = Instant.parse("2026-11-20T00:00:00Z");
     return new CommentLikedEvent(
-        UUID.randomUUID(), commentId, UUID.randomUUID(), "기사 제목",
+        UUID.randomUUID(), commentId, articleId, "기사 제목",
         likerId, commentAuthorId, "댓글작성자", "댓글 내용", 1L, now, now);
   }
 }

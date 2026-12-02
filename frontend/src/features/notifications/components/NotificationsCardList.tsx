@@ -5,6 +5,7 @@ import type React from "react";
 type Props = {
   items: NotificationsItem[];
   onConfirm: (id: NotificationsItem["id"]) => void;
+  onOpen: (item: NotificationsItem) => void;
   lastItemRef?: React.RefObject<HTMLLIElement | null>;
   className?: string;
 };
@@ -12,6 +13,7 @@ type Props = {
 export default function NotificationsCardList({
   items,
   onConfirm,
+  onOpen,
   lastItemRef,
   className,
 }: Props) {
@@ -22,7 +24,11 @@ export default function NotificationsCardList({
           key={currentItem.id}
           ref={index === items.length - 1 ? lastItemRef : null}
         >
-          <NotificationCard item={currentItem} onConfirm={onConfirm} />
+          <NotificationCard
+            item={currentItem}
+            onConfirm={onConfirm}
+            onOpen={onOpen}
+          />
         </li>
       ))}
     </ul>
