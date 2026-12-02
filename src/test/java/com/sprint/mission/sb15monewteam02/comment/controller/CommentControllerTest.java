@@ -86,19 +86,27 @@ class CommentControllerTest {
   }
 
   @Test
-  @DisplayName("GET /api/comments - limit 범위 초과 또는 잘못된 orderBy면 400을 반환한다")
+  @DisplayName("GET /api/comments - 필수 헤더 누락, limit 범위 초과 또는 잘못된 orderBy면 400을 반환한다")
   void getCommentsValidationFailure() throws Exception {
     UUID articleId = UUID.randomUUID();
+    UUID userId = UUID.randomUUID();
 
     mockMvc.perform(get("/api/comments")
-            .param("articleId", articleId.toString())
-            .param("limit", "0"))
+            .param("articleId", articleId.toString()))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("CMN_001"));
+        .andExpect(jsonPath("$.code").value("CMN_003"));
 
     mockMvc.perform(get("/api/comments")
             .param("articleId", articleId.toString())
-            .param("orderBy", "unknown"))
+            .param("limit", "0")
+            .header("Monew-Request-User-ID", userId.toString()))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("CMN_400"));
+
+    mockMvc.perform(get("/api/comments")
+            .param("articleId", articleId.toString())
+            .param("orderBy", "unknown")
+            .header("Monew-Request-User-ID", userId.toString()))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("CMN_002"));
   }
@@ -133,7 +141,7 @@ class CommentControllerTest {
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(invalid)))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("CMN_001"));
+        .andExpect(jsonPath("$.code").value("CMN_400"));
   }
 
   @Test
@@ -183,7 +191,7 @@ class CommentControllerTest {
   }
 
   @Test
-  @DisplayName("POST /api/comments/{commentId}/comment-likes - 좋아요 성공 시 201, 중복 시 409를 반환한다")
+  @DisplayName("POST /api/comments/{commentId}/comment-likes - 좋아요 성공 시 200, 중복 시 409를 반환한다")
   void likeCommentSuccessAndDuplicate() throws Exception {
     UUID commentId = UUID.randomUUID();
     UUID userId = UUID.randomUUID();
@@ -205,7 +213,7 @@ class CommentControllerTest {
 
     mockMvc.perform(post("/api/comments/{commentId}/comment-likes", commentId)
             .header("Monew-Request-User-ID", userId.toString()))
-        .andExpect(status().isCreated())
+        .andExpect(status().isOk())
         .andExpect(jsonPath("$.commentId").value(commentId.toString()))
         .andExpect(jsonPath("$.commentLikeCount").value(1));
 
@@ -218,7 +226,7 @@ class CommentControllerTest {
   }
 
   @Test
-  @DisplayName("DELETE /api/comments/{commentId}/comment-likes - 취소 성공 시 204, 내역 없으면 404를 반환한다")
+  @DisplayName("DELETE /api/comments/{commentId}/comment-likes - 취소 성공 시 200, 내역 없으면 404를 반환한다")
   void unlikeCommentSuccessAndNotFound() throws Exception {
     UUID commentId = UUID.randomUUID();
     UUID userId = UUID.randomUUID();
@@ -226,7 +234,7 @@ class CommentControllerTest {
 
     mockMvc.perform(delete("/api/comments/{commentId}/comment-likes", commentId)
             .header("Monew-Request-User-ID", userId.toString()))
-        .andExpect(status().isNoContent());
+        .andExpect(status().isOk());
 
     willThrow(new CommentLikeNotFoundException()).given(commentService).unlikeComment(commentId, userId);
 
