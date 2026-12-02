@@ -48,6 +48,12 @@ services:
       NAVER_CLIENT_SECRET: ${NAVER_CLIENT_SECRET}
       NAVER_NEWS_URL: ${NAVER_NEWS_URL}
       MONEW_NEWS_SCHEDULER_ENABLED: "true"
+
+      # S3 연동
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AWS_REGION: ${AWS_REGION}
+      S3_BUCKET: ${S3_BUCKET}
     ports:
       - "8080:8080"
     depends_on:
