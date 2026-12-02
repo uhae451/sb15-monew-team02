@@ -3,13 +3,20 @@ package com.sprint.mission.sb15monewteam02.comment.service;
 import com.sprint.mission.sb15monewteam02.comment.entity.Comment;
 import com.sprint.mission.sb15monewteam02.comment.exception.CommentLikeNotFoundException;
 import com.sprint.mission.sb15monewteam02.comment.exception.DuplicateCommentLikeException;
+import com.sprint.mission.sb15monewteam02.comment.mapper.CommentMapper;
+import com.sprint.mission.sb15monewteam02.comment.port.DefaultArticleReader;
+import com.sprint.mission.sb15monewteam02.comment.port.DefaultUserReader;
+import com.sprint.mission.sb15monewteam02.comment.port.SpringCommentEventPublisher;
 import com.sprint.mission.sb15monewteam02.comment.repository.CommentLikeRepository;
 import com.sprint.mission.sb15monewteam02.comment.repository.CommentRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,7 +28,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
+@DataJpaTest
+@Import({
+    CommentService.class,
+    CommentMapper.class,
+    DefaultUserReader.class,
+    DefaultArticleReader.class,
+    SpringCommentEventPublisher.class
+})
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
 class CommentLikeConcurrencyTest {
 
   @Autowired
