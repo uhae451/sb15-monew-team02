@@ -3,6 +3,8 @@ package com.sprint.mission.sb15monewteam02.user.config;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.nio.charset.StandardCharsets;
@@ -25,12 +27,14 @@ class PasswordEncoderConfigTest {
     class Encode {
 
         @Test
-        @DisplayName("BCrypt 형식($2a$10$... 60자)으로 암호화된다")
+        @DisplayName("BCrypt cost 10 형식($2a$10$... 60자)으로 암호화된다")
         void encodesAsBcrypt() {
             String encoded = passwordEncoder.encode("password123");
 
-            // $2[a|b|y]$ + 2자리 cost + $ + salt·해시 53자 = 60자 → users.password 컬럼(varchar 255)에 들어간다
+            // $2a$ + cost 10 + $ + salt·해시 53자 = 60자 → users.password 컬럼(varchar 255)에 들어간다
+            // cost는 측정 후 10으로 확정 (ADR-001). 바꾸면 이 테스트가 알려 준다
             assertThat(encoded)
+                    .startsWith("$2a$10$")
                     .matches("^\\$2[aby]\\$\\d{2}\\$.{53}$")
                     .hasSize(60)
                     .doesNotContain("password123");
@@ -46,6 +50,22 @@ class PasswordEncoderConfigTest {
             // 결과는 달라도 둘 다 원래 비밀번호로 검증된다 (salt가 해시 문자열 안에 들어 있기 때문)
             assertThat(passwordEncoder.matches("password123", first)).isTrue();
             assertThat(passwordEncoder.matches("password123", second)).isTrue();
+        }
+    }
+
+    @Nested
+    @DisplayName("스프링 Bean 등록")
+    class BeanRegistration {
+
+        @Test
+        @DisplayName("패키지를 스캔하면 PasswordEncoder Bean이 등록된다 (@Configuration·@Bean 누락 방지)")
+        void registeredByComponentScan() {
+            // 위 테스트들은 new로 직접 만들어서 어노테이션이 빠져도 통과한다.
+            // 앱처럼 패키지를 스캔해야 @Configuration·@Bean이 빠졌을 때 실패한다 (DB 없이 실행 가능)
+            try (AnnotationConfigApplicationContext context =
+                         new AnnotationConfigApplicationContext("com.sprint.mission.sb15monewteam02.user.config")) {
+                assertThat(context.getBean(PasswordEncoder.class)).isInstanceOf(BCryptPasswordEncoder.class);
+            }
         }
     }
 
