@@ -49,3 +49,6 @@ monew:
     scheduler:
       enabled: true
       cron: "0 30 * * * *"
+  news:
+    scheduler:
+      enabled: true
