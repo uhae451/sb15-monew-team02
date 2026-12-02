@@ -4,3 +4,12 @@ spring:
 
   mongodb:
     uri: ${SPRING_MONGODB_URI}
+
+# 운영 환경 기사 백업 설정은 S3
+monew:
+  backup:
+    storage: s3
+    s3:
+      bucket: ${AWS_S3_BUCKET}
+      region: ${AWS_REGION}
+      prefix: backups/articles
