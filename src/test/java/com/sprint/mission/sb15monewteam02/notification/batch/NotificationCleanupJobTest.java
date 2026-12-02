@@ -84,13 +84,13 @@ class NotificationCleanupJobTest {
   }
 
   private Notification saveUnconfirmed(Instant createdAt) {
-    Notification notification = Notification.forCommentLike(userId, UUID.randomUUID(), "홍길동");
+    Notification notification = Notification.forCommentLike(userId, UUID.randomUUID(), UUID.randomUUID(), "홍길동");
     ReflectionTestUtils.setField(notification, "createdAt", createdAt);
     return notificationRepository.save(notification);
   }
 
   private Notification saveConfirmed(Instant confirmedAt) {
-    Notification notification = Notification.forCommentLike(userId, UUID.randomUUID(), "홍길동");
+    Notification notification = Notification.forCommentLike(userId, UUID.randomUUID(), UUID.randomUUID(), "홍길동");
     ReflectionTestUtils.setField(notification, "createdAt", confirmedAt.minus(Duration.ofDays(1)));
     notification.confirm();
     Notification saved = notificationRepository.save(notification);

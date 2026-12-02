@@ -32,7 +32,7 @@ public class NotificationController {
 
   private final NotificationService notificationService;
 
-  @Operation(summary = "알림 목록 조회", description = "확인하지 않은 알림을 최신순으로 조회합니다.")
+  @Operation(summary = "알림 목록 조회", description = "읽은 알림과 안읽은 알림을 최신순으로 조회합니다. totalElements는 안읽은 알림 수입니다.")
   @GetMapping
   public ResponseEntity<CursorPageResponse<NotificationDto>> getNotifications(
       @RequestParam(required = false) String cursor,
@@ -41,7 +41,7 @@ public class NotificationController {
       @RequestHeader(REQUEST_USER_HEADER) UUID requestUserId
   ) {
     return ResponseEntity.ok(
-        notificationService.getUnconfirmedNotifications(requestUserId, cursor, after, limit));
+        notificationService.getNotifications(requestUserId, cursor, after, limit));
   }
 
   @Operation(summary = "전체 알림 확인", description = "전체 알림을 한번에 확인합니다.")
