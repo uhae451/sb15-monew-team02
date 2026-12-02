@@ -16,6 +16,7 @@ spring:
 
   # MongoDB UUID 설정
   mongodb:
+    uri: ${MONGODB_URI}
     representation:
       uuid: standard
 
