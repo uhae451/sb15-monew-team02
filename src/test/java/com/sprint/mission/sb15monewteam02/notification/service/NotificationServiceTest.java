@@ -162,6 +162,7 @@ class NotificationServiceTest {
       assertThat(dto.content()).isEqualTo("홍길동님이 나의 댓글을 좋아합니다.");
       assertThat(dto.resourceType()).isEqualTo(ResourceType.COMMENT);
       assertThat(dto.resourceId()).isEqualTo(notification.getResourceId());
+      assertThat(dto.articleId()).isEqualTo(notification.getArticleId());
     }
 
     @Test
@@ -280,10 +281,11 @@ class NotificationServiceTest {
     @Test
     void 댓글_작성자에게_좋아요_알림을_만든다() {
       UUID commentId = UUID.randomUUID();
+      UUID articleId = UUID.randomUUID();
       UUID commentAuthorId = UUID.randomUUID();
       UUID likerId = UUID.randomUUID();
 
-      notificationService.createCommentLikeNotification(commentId, commentAuthorId, likerId, "홍길동");
+      notificationService.createCommentLikeNotification(commentId, articleId, commentAuthorId, likerId, "홍길동");
 
       ArgumentCaptor<Notification> saved = ArgumentCaptor.forClass(Notification.class);
       verify(notificationRepository).save(saved.capture());
@@ -291,13 +293,14 @@ class NotificationServiceTest {
       assertThat(saved.getValue().getContent()).isEqualTo("홍길동님이 나의 댓글을 좋아합니다.");
       assertThat(saved.getValue().getResourceType()).isEqualTo(ResourceType.COMMENT);
       assertThat(saved.getValue().getResourceId()).isEqualTo(commentId);
+      assertThat(saved.getValue().getArticleId()).isEqualTo(articleId);
     }
 
     @Test
     void 자기_댓글에_스스로_좋아요를_누르면_알림을_만들지_않는다() {
       UUID authorId = UUID.randomUUID();
 
-      notificationService.createCommentLikeNotification(UUID.randomUUID(), authorId, authorId, "홍길동");
+      notificationService.createCommentLikeNotification(UUID.randomUUID(), UUID.randomUUID(), authorId, authorId, "홍길동");
 
       verify(notificationRepository, never()).save(any());
     }
@@ -305,7 +308,7 @@ class NotificationServiceTest {
 
   // 저장된 것처럼 id와 생성 시각을 채운 알림
   private Notification notification(Instant createdAt) {
-    Notification notification = Notification.forCommentLike(userId, UUID.randomUUID(), "홍길동");
+    Notification notification = Notification.forCommentLike(userId, UUID.randomUUID(), UUID.randomUUID(), "홍길동");
     ReflectionTestUtils.setField(notification, "id", UUID.randomUUID());
     ReflectionTestUtils.setField(notification, "createdAt", createdAt);
     ReflectionTestUtils.setField(notification, "updatedAt", createdAt);

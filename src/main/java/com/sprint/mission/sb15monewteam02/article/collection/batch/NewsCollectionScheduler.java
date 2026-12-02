@@ -35,12 +35,12 @@ public class NewsCollectionScheduler {
   }
 
   // 매시간 정각에 뉴스 수집 작업 실행
-  @Scheduled(cron = "0 0 * * * *", zone = "Asia/Seoul")
+  @Scheduled(cron = "0 */10 * * * *", zone = "Asia/Seoul")
   public void collectNews() {
 
     JobParameters parameters = new JobParametersBuilder()
         .addString("collectionHour",
-            Instant.now().truncatedTo(ChronoUnit.HOURS).toString())
+            Instant.now().truncatedTo(ChronoUnit.MINUTES).toString())
         .toJobParameters();
 
     try {

@@ -50,6 +50,10 @@ public class Notification {
   @Column(name = "resource_id", nullable = false, updatable = false)
   private UUID resourceId;
 
+  // 댓글 좋아요 알림을 눌렀을 때 이동할 기사. 관심사 알림은 null이다.
+  @Column(name = "article_id", updatable = false)
+  private UUID articleId;
+
   @Column(name = "confirmed", nullable = false)
   private boolean confirmed;
 
@@ -60,13 +64,15 @@ public class Notification {
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt;
 
-  private Notification(UUID userId, String content, ResourceType resourceType, UUID resourceId) {
+  private Notification(
+      UUID userId, String content, ResourceType resourceType, UUID resourceId, UUID articleId) {
     requireNonNull(userId, "userId");
     requireNonNull(resourceId, "resourceId");
     this.userId = userId;
     this.content = content;
     this.resourceType = resourceType;
     this.resourceId = resourceId;
+    this.articleId = articleId;
     this.confirmed = false;
   }
 
@@ -77,14 +83,17 @@ public class Notification {
       throw new IllegalArgumentException("articleCount must be at least 1");
     }
     String content = interestName.strip() + "와 관련된 기사가 " + articleCount + "건 등록되었습니다.";
-    return new Notification(userId, content, ResourceType.INTEREST, interestId);
+    return new Notification(userId, content, ResourceType.INTEREST, interestId, null);
   }
 
   // 내가 작성한 댓글에 좋아요가 눌렸을 때의 알림
-  public static Notification forCommentLike(UUID userId, UUID commentId, String likerNickname) {
+  // articleId는 알림을 눌렀을 때 댓글이 달린 기사로 이동하기 위해 저장한다.
+  public static Notification forCommentLike(
+      UUID userId, UUID commentId, UUID articleId, String likerNickname) {
+    requireNonNull(articleId, "articleId");
     requireText(likerNickname, "likerNickname");
     String content = likerNickname.strip() + "님이 나의 댓글을 좋아합니다.";
-    return new Notification(userId, content, ResourceType.COMMENT, commentId);
+    return new Notification(userId, content, ResourceType.COMMENT, commentId, articleId);
   }
 
   // 알림 확인. 이미 확인한 알림은 처음 확인한 시각을 유지한다.

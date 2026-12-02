@@ -97,6 +97,7 @@ public class NotificationService {
   @Transactional
   public void createCommentLikeNotification(
       UUID commentId,
+      UUID articleId,
       UUID commentAuthorId,
       UUID likerId,
       String likerNickname
@@ -104,7 +105,7 @@ public class NotificationService {
     if (commentAuthorId.equals(likerId)) {
       return;
     }
-    notificationRepository.save(Notification.forCommentLike(commentAuthorId, commentId, likerNickname));
+    notificationRepository.save(Notification.forCommentLike(commentAuthorId, commentId, articleId, likerNickname));
   }
 
   // cursor를 우선 쓰고, 없으면 보조 커서(after)를 쓴다.

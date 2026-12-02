@@ -1,6 +1,8 @@
 import NotificationsCardList from "@/features/notifications/components/NotificationsCardList";
 import EmptyState from "@/shared/components/EmptyState";
 import { useNotifications } from "@/features/notifications/hooks/useNotifications";
+import { useNotificationNavigation } from "@/features/notifications/hooks/useNotificationNavigation";
+import type { NotificationsItem } from "@/api/notifications/types";
 import { useAuthInfo } from "@/features/auth/hooks/useAuthInfo";
 import closeIconUrl from "@/assets/icons/close-primary-24.svg";
 import Skeleton from "@/shared/components/Skeleton";
@@ -30,6 +32,19 @@ export default function NotificationsPanel({
     userId,
     pageSize,
   });
+
+  const openNotification = useNotificationNavigation({
+    userId,
+    onNavigated: onClose,
+  });
+
+  // 알림을 누르면 읽음 처리하고 관련 화면으로 이동한다.
+  const handleOpen = (item: NotificationsItem) => {
+    if (!item.confirmed) {
+      void confirmOne(item.id);
+    }
+    void openNotification(item);
+  };
 
   const observerRef = useRef<IntersectionObserver>(null);
   const lastItemRef = useRef<HTMLLIElement>(null);
@@ -104,6 +119,7 @@ export default function NotificationsPanel({
               <NotificationsCardList
                 items={items}
                 onConfirm={(id) => void confirmOne(id)}
+                onOpen={handleOpen}
                 lastItemRef={lastItemRef}
               />
               {loading && <Skeleton height="80px" />}

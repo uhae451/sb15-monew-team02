@@ -155,7 +155,7 @@ class NotificationRepositoryTest {
   @Test
   void 저장한_생성_시각이_그대로_다시_조회된다() {
     Notification saved = notificationRepository.saveAndFlush(
-        Notification.forCommentLike(userId, UUID.randomUUID(), "홍길동"));
+        Notification.forCommentLike(userId, UUID.randomUUID(), UUID.randomUUID(), "홍길동"));
     Instant createdAt = saved.getCreatedAt();
     entityManager.clear();
 
@@ -167,7 +167,7 @@ class NotificationRepositoryTest {
   }
 
   private Notification save(UUID ownerId, Instant createdAt) {
-    Notification notification = Notification.forCommentLike(ownerId, UUID.randomUUID(), "홍길동");
+    Notification notification = Notification.forCommentLike(ownerId, UUID.randomUUID(), UUID.randomUUID(), "홍길동");
     ReflectionTestUtils.setField(notification, "createdAt", createdAt);
     return notificationRepository.save(notification);
   }

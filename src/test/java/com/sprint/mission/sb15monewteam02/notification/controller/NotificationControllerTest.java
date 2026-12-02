@@ -52,9 +52,10 @@ class NotificationControllerTest {
     void 알림_목록과_커서_정보를_돌려준다() throws Exception {
       UUID notificationId = UUID.randomUUID();
       UUID commentId = UUID.randomUUID();
+      UUID articleId = UUID.randomUUID();
       Instant createdAt = Instant.parse("2026-11-20T00:00:00Z");
       NotificationDto dto = new NotificationDto(notificationId, createdAt, createdAt, false, userId,
-          "홍길동님이 나의 댓글을 좋아합니다.", ResourceType.COMMENT, commentId);
+          "홍길동님이 나의 댓글을 좋아합니다.", ResourceType.COMMENT, commentId, articleId);
       given(notificationService.getNotifications(eq(userId), isNull(), isNull(), eq(20)))
           .willReturn(new CursorPageResponse<>(List.of(dto), createdAt.toString(), createdAt.toString(), 1, 3L, true));
 
@@ -70,6 +71,7 @@ class NotificationControllerTest {
           .andExpect(jsonPath("$.content[0].content").value("홍길동님이 나의 댓글을 좋아합니다."))
           .andExpect(jsonPath("$.content[0].resourceType").value("comment"))
           .andExpect(jsonPath("$.content[0].resourceId").value(commentId.toString()))
+          .andExpect(jsonPath("$.content[0].articleId").value(articleId.toString()))
           .andExpect(jsonPath("$.nextCursor").value("2026-11-20T00:00:00Z"))
           .andExpect(jsonPath("$.nextAfter").value("2026-11-20T00:00:00Z"))
           .andExpect(jsonPath("$.size").value(1))

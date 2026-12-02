@@ -59,32 +59,34 @@ class CommentLikeNotificationListenerIntegrationTest {
   @Test
   void 좋아요_트랜잭션이_커밋되면_댓글_작성자에게_알림이_저장된다() {
     UUID commentId = UUID.randomUUID();
+    UUID articleId = UUID.randomUUID();
     UUID commentAuthorId = UUID.randomUUID();
 
     transactionTemplate.executeWithoutResult(status ->
-        eventPublisher.publishEvent(likedEvent(commentId, commentAuthorId)));
+        eventPublisher.publishEvent(likedEvent(commentId, articleId, commentAuthorId)));
 
     List<Notification> notifications = notificationRepository.findAll();
     assertThat(notifications).hasSize(1);
     assertThat(notifications.get(0).getUserId()).isEqualTo(commentAuthorId);
     assertThat(notifications.get(0).getResourceId()).isEqualTo(commentId);
+    assertThat(notifications.get(0).getArticleId()).isEqualTo(articleId);
     assertThat(notifications.get(0).getContent()).isEqualTo("홍길동님이 나의 댓글을 좋아합니다.");
   }
 
   @Test
   void 좋아요_트랜잭션이_롤백되면_알림이_저장되지_않는다() {
     transactionTemplate.executeWithoutResult(status -> {
-      eventPublisher.publishEvent(likedEvent(UUID.randomUUID(), UUID.randomUUID()));
+      eventPublisher.publishEvent(likedEvent(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()));
       status.setRollbackOnly();
     });
 
     assertThat(notificationRepository.findAll()).isEmpty();
   }
 
-  private CommentLikedEvent likedEvent(UUID commentId, UUID commentAuthorId) {
+  private CommentLikedEvent likedEvent(UUID commentId, UUID articleId, UUID commentAuthorId) {
     Instant now = Instant.parse("2026-11-20T00:00:00Z");
     return new CommentLikedEvent(
-        UUID.randomUUID(), commentId, UUID.randomUUID(), "기사 제목",
+        UUID.randomUUID(), commentId, articleId, "기사 제목",
         liker.getId(), commentAuthorId, "댓글작성자", "댓글 내용", 1L, now, now);
   }
 }

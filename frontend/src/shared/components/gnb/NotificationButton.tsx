@@ -19,7 +19,7 @@ export default function NotificationButton({
   const { userId } = useAuthInfo();
   const uid = userId! as UserId;
 
-  const { items, total } = useNotifications({ userId: uid, pageSize });
+  const { items, total, refresh } = useNotifications({ userId: uid, pageSize });
   // 읽은 알림도 목록에 남으므로 안읽은 알림 수(total)로 판단한다.
   const hasUnread = useMemo(
     () => total > 0 || items.some((n) => !n.confirmed),
@@ -30,7 +30,12 @@ export default function NotificationButton({
 
   const [isOpen, setIsOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
-  useClosePopup(panelRef, () => setIsOpen(false), isOpen);
+  // 패널에서 읽음 처리한 결과가 종 아이콘에도 반영되도록 닫을 때 다시 조회한다.
+  const closePanel = () => {
+    setIsOpen(false);
+    void refresh();
+  };
+  useClosePopup(panelRef, closePanel, isOpen);
 
   return (
     <>
@@ -55,7 +60,7 @@ export default function NotificationButton({
             aria-modal="true"
             aria-label="알림"
           >
-            <NotificationsPanel onClose={() => setIsOpen(false)} />
+            <NotificationsPanel onClose={closePanel} />
           </div>
         </div>
       )}

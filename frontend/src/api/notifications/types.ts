@@ -1,4 +1,4 @@
-import type { NotificationId, UserId, UUID } from "@/types/ids";
+import type { ArticleId, NotificationId, UserId, UUID } from "@/types/ids";
 
 export type NotificationsItem = {
   id: NotificationId;
@@ -9,6 +9,8 @@ export type NotificationsItem = {
   content: string;
   resourceType: "interest" | "comment";
   resourceId: UUID;
+  /* 댓글 좋아요 알림이 가리키는 기사 (관심사 알림은 null) */
+  articleId?: ArticleId | null;
 };
 
 /* 알림 목록 조회 */

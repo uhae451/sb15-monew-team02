@@ -7,23 +7,33 @@ import type { NotificationsItem } from "@/api/notifications/types";
 type NotificationCardProps = {
   item: NotificationsItem;
   onConfirm: (id: NotificationsItem["id"]) => void;
+  onOpen: (item: NotificationsItem) => void;
 };
 
 export default function NotificationCard({
   item,
   onConfirm,
+  onOpen,
 }: NotificationCardProps) {
   const timeText = formatTimeAgo(item.createdAt);
   const isRead = item.confirmed;
 
   return (
     <article
-      className={`flex items-center justify-between
+      className={`flex items-center justify-between cursor-pointer hover:border-cyan-400
       w-full min-h-[80px] border rounded-xl p-4 gap-2.5 ${
         isRead ? "bg-gray-50 border-gray-200 opacity-60" : "bg-white border-cyan-200"
       }`}
-      role="listitem"
+      role="button"
+      tabIndex={0}
       aria-label={isRead ? "읽은 알림" : "읽지 않은 알림"}
+      onClick={() => onOpen(item)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(item);
+        }
+      }}
     >
       <div className="flex items-start w-full">
         <NotificationsTypeIcon type={item.resourceType} className="mr-2" />
