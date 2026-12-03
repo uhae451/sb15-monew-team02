@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ModalLayout from "@/shared/components/modal/ModalLayout";
 import Button from "@/shared/components/button/Button";
 import SelectBox from "@/shared/components/SelectBox";
-import Input from "@/shared/components/Input";
+import Textarea from "@/shared/components/Textarea";
 import CommentCard from "@/features/comments/components/CommentCard";
 import {
   addLikeComment,
@@ -324,15 +324,16 @@ export default function ArticleDetailModal({
               noBackground={true}
             />
           </div>
-          <div className="flex items-center gap-2.5 mb-2">
-            <Input
-              placeholder="2025.01.01 부터"
+          <div className="flex items-end gap-2.5 mb-2">
+            <Textarea
+              placeholder="댓글을 입력해주세요"
+              maxLength={500}
               className="flex-1"
               value={writtenComment}
               onChange={(e) => setWrittenComment(e.target.value)}
             />
             <Button
-              className="w-[92px]"
+              className="w-[92px] shrink-0"
               onClick={() => handleAddComment(writtenComment)}
             >
               댓글 작성

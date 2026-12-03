@@ -3,7 +3,7 @@ import likeActive from "@/assets/icons/like-active.svg";
 import { formatDistanceToNow } from "date-fns";
 import { ko } from "date-fns/locale";
 import type { CommentId } from "@/types/ids";
-import Input from "@/shared/components/Input";
+import Textarea from "@/shared/components/Textarea";
 import Button from "@/shared/components/button/Button";
 import { useRef, useState } from "react";
 import kebabIcon from "@/assets/icons/kebab-menu-20.svg";
@@ -126,9 +126,11 @@ export default function CommentCard({
       </div>
 
       {isMyComment && isEditing ? (
-        <div className={`flex items-center gap-2.5 w-full`}>
-          <Input
+        <div className="flex items-end gap-2.5 w-full">
+          <Textarea
             inputSize="sm"
+            placeholder="댓글을 입력해주세요"
+            maxLength={500}
             value={commentValue}
             onChange={(e) => setCommentValue(e.target.value)}
             className="flex-1"
@@ -136,18 +138,24 @@ export default function CommentCard({
           <Button
             variant="tertiary"
             size="sm"
-            className="w-16 mt-1"
+            className="w-16 shrink-0"
             onClick={handleCancelEdit}
           >
             취소
           </Button>
-          <Button size="sm" className="w-16 mt-1" onClick={handleSaveEdit}>
+          <Button
+            size="sm"
+            className="w-16 shrink-0"
+            onClick={handleSaveEdit}
+          >
             수정
           </Button>
         </div>
       ) : (
         <div>
-          <p className="text-16-r text-gray-700">{content}</p>
+          <p className="text-16-r text-gray-700 whitespace-pre-wrap break-words">
+            {content}
+          </p>
         </div>
       )}
     </div>
