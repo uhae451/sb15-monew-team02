@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.UUID;
 
 public interface InterestRepository extends JpaRepository<Interest, UUID>, InterestRepositoryCustom {
@@ -19,4 +20,9 @@ public interface InterestRepository extends JpaRepository<Interest, UUID>, Inter
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Interest i SET i.subscriberCount = i.subscriberCount - 1 WHERE i.id = :interestId AND i.subscriberCount > 0")
     int decrementSubscriberCount(@Param("interestId") UUID interestId);
+
+    // 여러 관심사의 구독자 수를 한 번에 -1 (사용자 탈퇴 시 관심사마다 쿼리를 날리지 않도록)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Interest i SET i.subscriberCount = i.subscriberCount - 1 WHERE i.id IN :interestIds AND i.subscriberCount > 0")
+    int decrementSubscriberCounts(@Param("interestIds") Collection<UUID> interestIds);
 }
