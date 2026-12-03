@@ -16,6 +16,7 @@ class NotificationTest {
   // 프론트엔드(NotificationContentText.tsx)가 강조 표시를 위해 쓰는 정규식과 같다.
   private static final String INTEREST_CONTENT_PATTERN = "^(.+?)와 관련된 기사가 (\\d+)건 등록되었습니다\\.$";
   private static final String COMMENT_CONTENT_PATTERN = "^(.+?)님이 나의 댓글을 좋아합니다\\.$";
+  private static final String REPLY_CONTENT_PATTERN = "^(.+?)님이 나의 댓글에 답글을 남겼습니다\\.$";
 
   private final UUID userId = UUID.randomUUID();
   private final UUID interestId = UUID.randomUUID();
@@ -146,6 +147,41 @@ class NotificationTest {
   @ValueSource(strings = {" "})
   void 좋아요를_누른_사용자_닉네임이_비어_있으면_알림을_만들_수_없다(String likerNickname) {
     assertThatThrownBy(() -> Notification.forCommentLike(userId, commentId, articleId, likerNickname))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void 댓글_답글_알림은_정해진_문구와_답글_리소스로_생성된다() {
+    UUID replyId = UUID.randomUUID();
+
+    Notification notification = Notification.forCommentReply(userId, replyId, articleId, "홍길동");
+
+    assertThat(notification.getUserId()).isEqualTo(userId);
+    assertThat(notification.getContent()).isEqualTo("홍길동님이 나의 댓글에 답글을 남겼습니다.");
+    assertThat(notification.getContent()).matches(REPLY_CONTENT_PATTERN);
+    assertThat(notification.getResourceType()).isEqualTo(ResourceType.COMMENT);
+    assertThat(notification.getResourceId()).isEqualTo(replyId);
+    assertThat(notification.getArticleId()).isEqualTo(articleId);
+    assertThat(notification.isConfirmed()).isFalse();
+  }
+
+  @Test
+  void 댓글_답글_알림은_필수값이_없으면_만들_수_없다() {
+    UUID replyId = UUID.randomUUID();
+
+    assertThatThrownBy(() -> Notification.forCommentReply(null, replyId, articleId, "홍길동"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> Notification.forCommentReply(userId, null, articleId, "홍길동"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> Notification.forCommentReply(userId, replyId, null, "홍길동"))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @ParameterizedTest
+  @NullAndEmptySource
+  @ValueSource(strings = {" "})
+  void 답글_작성자_닉네임이_비어_있으면_알림을_만들_수_없다(String replierNickname) {
+    assertThatThrownBy(() -> Notification.forCommentReply(userId, UUID.randomUUID(), articleId, replierNickname))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }
