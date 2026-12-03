@@ -19,6 +19,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -43,6 +44,9 @@ class UserServiceTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;   // 가짜 이벤트 발행기 (물리 삭제 이벤트 발행 여부 검증용)
 
+    @Mock
+    private PasswordEncoder passwordEncoder;   // 가짜 암호화기 (실제 BCrypt 동작은 PasswordEncoderConfigTest에서 검증)
+
     @InjectMocks
     private UserService userService;         // 위 가짜 Repository를 주입받은 진짜 Service
 
@@ -58,6 +62,7 @@ class UserServiceTest {
         void success() {
             // given: 중복 이메일이 없고, save는 받은 객체를 그대로 돌려준다고 가정
             given(userRepository.existsByEmail("test@example.com")).willReturn(false);
+            given(passwordEncoder.encode("password123")).willReturn("encoded-password");
             given(userRepository.save(any(User.class)))
                     .willAnswer(invocation -> invocation.getArgument(0));
 
@@ -75,6 +80,7 @@ class UserServiceTest {
         void savedUserHasRequestValues() {
             // given
             given(userRepository.existsByEmail(any())).willReturn(false);
+            given(passwordEncoder.encode("password123")).willReturn("encoded-password");
             given(userRepository.save(any(User.class)))
                     .willAnswer(invocation -> invocation.getArgument(0));
 
@@ -103,6 +109,28 @@ class UserServiceTest {
                     .isInstanceOf(DuplicateEmailException.class);
 
             then(userRepository).should(never()).save(any());
+            // 중복이면 비용이 큰 해시 계산도 하지 않는다
+            then(passwordEncoder).should(never()).encode(any());
+        }
+
+        @Test
+        @DisplayName("비밀번호는 평문이 아니라 암호화된 값으로 저장된다")
+        void savesEncodedPassword() {
+            // given: 암호화기가 평문을 "encoded-password"로 바꿔 준다고 가정
+            given(userRepository.existsByEmail(any())).willReturn(false);
+            given(passwordEncoder.encode("password123")).willReturn("encoded-password");
+            given(userRepository.save(any(User.class)))
+                    .willAnswer(invocation -> invocation.getArgument(0));
+
+            // when
+            userService.create(request);
+
+            // then: save()에 넘어간 User의 비밀번호가 평문이 아니라 암호화된 값이어야 한다
+            ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+            then(userRepository).should().save(captor.capture());
+            assertThat(captor.getValue().getPassword())
+                    .isEqualTo("encoded-password")
+                    .isNotEqualTo("password123");
         }
     }
     @Nested
@@ -113,9 +141,11 @@ class UserServiceTest {
         @Test
         @DisplayName(("이메일과 비밀번호가 맞으면 UserDto를 반환한다"))
         void success(){
-            User user = new User("test@example.com", "test", "password123");
-            // given
+            // DB에는 암호화된 비밀번호가 저장돼 있다
+            User user = new User("test@example.com", "test", "encoded-password");
+            // given: 입력한 평문과 저장된 암호문이 일치한다고 가정
             given(userRepository.findByEmail("test@example.com")).willReturn(Optional.of(user));
+            given(passwordEncoder.matches("password123", "encoded-password")).willReturn(true);
             // when
             UserDto result = userService.login(request);
             // then
@@ -134,9 +164,10 @@ class UserServiceTest {
         @Test
         @DisplayName("비밀번호가 틀리면 InvalidCredentialsException이 발생한다")
         void fail_wrongPassword() {
-            User user = new User("test@example.com", "테스터", "different-pw");
-            // given
+            User user = new User("test@example.com", "테스터", "encoded-password");
+            // given: 입력한 평문과 저장된 암호문이 일치하지 않는다고 가정
             given(userRepository.findByEmail(any())).willReturn(Optional.of(user));
+            given(passwordEncoder.matches("password123", "encoded-password")).willReturn(false);
             // when then
             assertThatThrownBy(() -> userService.login(request))
                     .isInstanceOf(InvalidCredentialsException.class);

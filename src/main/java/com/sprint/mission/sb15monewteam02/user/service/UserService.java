@@ -17,6 +17,7 @@ import java.util.UUID;
 import com.sprint.mission.sb15monewteam02.user.event.UserHardDeletedEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import static com.sprint.mission.sb15monewteam02.common.exception.ErrorCode.DUPLICATE_EMAIL;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 @Service
 @RequiredArgsConstructor
@@ -24,6 +25,7 @@ import static com.sprint.mission.sb15monewteam02.common.exception.ErrorCode.DUPL
 public class UserService {
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final PasswordEncoder passwordEncoder;
     //사용자 회원 가입 서비스 구현
     @Transactional
     public UserDto create(UserCreateRequest request){
@@ -31,8 +33,10 @@ public class UserService {
         if (userRepository.existsByEmail(request.email())){
             throw new DuplicateEmailException();
         }
+        // create(): 저장 전에 암호화
+        String encodedPassword = passwordEncoder.encode(request.password());
         //객체 생성 및 저장.
-        User user = new User(request.email(), request.nickname(), request.password());
+        User user = new User(request.email(), request.nickname(), encodedPassword);
         User saved = userRepository.save(user);
         return UserDto.from(saved);
     }
@@ -50,7 +54,7 @@ public class UserService {
             throw new InvalidCredentialsException();
         }
         // 비밀번호가 같지 않을시 예외처리
-        if (!user.getPassword().equals(request.password())) {
+        if (!passwordEncoder.matches(request.password(), user.getPassword())) {
             throw new InvalidCredentialsException();
         }
         return UserDto.from(user);
