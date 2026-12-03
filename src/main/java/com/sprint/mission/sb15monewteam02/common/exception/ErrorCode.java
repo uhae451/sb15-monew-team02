@@ -52,6 +52,7 @@ public enum ErrorCode {
   NOTIFICATION_NOT_FOUND("NTF_001", "알림을 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
   // 인증(AUTH)
   INVALID_TOKEN("AUTH_001", "로그인이 필요합니다.", HttpStatus.UNAUTHORIZED),
+  INVALID_REFRESH_TOKEN("AUTH_002", "로그인이 만료되었습니다. 다시 로그인해 주세요.", HttpStatus.UNAUTHORIZED),
   ;
 
 
