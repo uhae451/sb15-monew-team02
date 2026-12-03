@@ -68,3 +68,15 @@ export async function deleteArticle(articleId: ArticleId): Promise<void> {
 export async function hardDeleteArticle(articleId: ArticleId): Promise<void> {
   await http.delete<void>(`/articles/${articleId}/hard`);
 }
+
+/* 수동 뉴스 수집 */
+export async function refreshArticles(
+    requestUserId: UserId,
+): Promise<T.NewsRefreshResponse> {
+  const { data } = await http.post<T.NewsRefreshResponse>(
+      "/articles/refresh",
+      undefined,
+      { headers: { "Monew-Request-User-ID": requestUserId } },
+  );
+  return data;
+}

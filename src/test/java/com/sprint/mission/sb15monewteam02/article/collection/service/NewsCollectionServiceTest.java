@@ -14,6 +14,12 @@ import com.sprint.mission.sb15monewteam02.article.dto.ArticleCreateRequest;
 import com.sprint.mission.sb15monewteam02.article.collection.dto.MatchedNewsArticle;
 import com.sprint.mission.sb15monewteam02.article.service.ArticleService;
 import com.sprint.mission.sb15monewteam02.article.exception.DuplicateArticleException;
+import com.sprint.mission.sb15monewteam02.common.exception.BusinessException;
+import com.sprint.mission.sb15monewteam02.common.exception.ErrorCode;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -547,5 +553,143 @@ class NewsCollectionServiceTest {
 
     verify(articleService, times(2))
         .saveCollectedArticle(article, interestIds);
+  }
+
+  // 60초 이내 재호출 제한 테스트
+  @Test
+  void 동일_사용자의_60초_이내_재호출을_거절한다() {
+
+    UUID userId = UUID.randomUUID();
+
+    Map<UUID, List<String>> interests =
+        Map.of(UUID.randomUUID(), List.of("Java"));
+
+    when(naverNewsClient.isEnabled()).thenReturn(false);
+
+    // 첫 번째 수집 요청
+    service.collectAndSaveForUser(
+        userId, interests, Map.of()
+    );
+
+    // 두 번째 수집 요청
+    BusinessException exception = assertThrows(
+        BusinessException.class,
+        () -> service.collectAndSaveForUser(
+            userId, interests, Map.of()
+        )
+    );
+
+    assertEquals(
+        ErrorCode.NEWS_REFRESH_TOO_SOON,
+        exception.getErrorCode()
+    );
+  }
+
+  // 자동 수집 중 수동 수집 요청 테스트
+  @Test
+  void 자동_수집_중에는_수동_수집을_거절한다() throws Exception {
+
+    UUID userId = UUID.randomUUID();
+
+    Map<UUID, List<String>> interests =
+        Map.of(UUID.randomUUID(), List.of("Java"));
+
+    Map<String, String> sources =
+        Map.of("한국경제", "https://example.com/rss");
+
+    CountDownLatch started = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+
+    ExecutorService executor =
+        Executors.newSingleThreadExecutor();
+
+    when(naverNewsClient.isEnabled()).thenReturn(false);
+
+    when(rssNewsClient.fetch(
+        "한국경제", "https://example.com/rss"
+    )).thenAnswer(invocation -> {
+
+      started.countDown();
+
+      if (!release.await(10, TimeUnit.SECONDS)) {
+        throw new IllegalStateException("테스트 대기 시간 초과");
+      }
+
+      return List.of();
+    });
+
+    try {
+
+      // 별도 스레드에서 자동 수집 실행
+      var future = executor.submit(
+          () -> service.collectAndSave(interests, sources)
+      );
+
+      assertTrue(started.await(5, TimeUnit.SECONDS));
+
+      // 자동 수집이 진행 중일 때 수동 수집 요청
+      BusinessException exception = assertThrows(
+          BusinessException.class,
+          () -> service.collectAndSaveForUser(
+              userId, interests, sources
+          )
+      );
+
+      assertEquals(
+          ErrorCode.NEWS_COLLECTION_IN_PROGRESS,
+          exception.getErrorCode()
+      );
+
+      release.countDown();
+
+      assertEquals(0, future.get(5, TimeUnit.SECONDS));
+
+    } finally {
+
+      release.countDown();
+      executor.shutdownNow();
+    }
+  }
+
+  // 수집 실패 후 잠금 해제 테스트
+  @Test
+  void 수집에_실패해도_잠금이_해제된다() throws Exception {
+
+    Map<UUID, List<String>> interests =
+        Map.of(UUID.randomUUID(), List.of("Java"));
+
+    Map<String, String> sources =
+        Map.of("한국경제", "https://example.com/rss");
+
+    when(naverNewsClient.isEnabled()).thenReturn(false);
+
+    when(rssNewsClient.fetch(
+        "한국경제", "https://example.com/rss"
+    )).thenThrow(new RuntimeException("수집 실패"))
+        .thenReturn(List.of());
+
+    // 첫 번째 수집 실패
+    assertThrows(
+        IllegalStateException.class,
+        () -> service.collectAndSave(interests, sources)
+    );
+
+    ExecutorService executor =
+        Executors.newSingleThreadExecutor();
+
+    try {
+
+      // 다른 스레드에서 다시 수집 요청
+      var future = executor.submit(
+          () -> service.collectAndSaveForUser(
+              UUID.randomUUID(), interests, sources
+          )
+      );
+
+      assertEquals(0, future.get(5, TimeUnit.SECONDS));
+
+    } finally {
+      executor.shutdownNow();
+    }
   }
 }

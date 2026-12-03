@@ -8,6 +8,11 @@ import com.sprint.mission.sb15monewteam02.article.collection.mapper.NewsArticleM
 import com.sprint.mission.sb15monewteam02.article.dto.ArticleCreateRequest;
 import com.sprint.mission.sb15monewteam02.article.exception.DuplicateArticleException;
 import com.sprint.mission.sb15monewteam02.article.service.ArticleService;
+import com.sprint.mission.sb15monewteam02.common.exception.BusinessException;
+import com.sprint.mission.sb15monewteam02.common.exception.ErrorCode;
+import java.util.HashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +32,16 @@ public class NewsCollectionService {
   private final NewsArticleMapper newsArticleMapper;
   private final NewsKeywordFilter newsKeywordFilter;
   private final ArticleService articleService;
+
+  // 자동 수집과 수동 수집의 동시 실행 방지
+  private final ReentrantLock collectionLock = new ReentrantLock();
+
+  // 사용자별 마지막 수동 수집 시작 시간
+  private final Map<UUID, Long> lastRefreshAt = new HashMap<>();
+
+  // 수동 수집 재호출 제한 시간: 60초
+  private static final long REFRESH_COOLDOWN =
+      TimeUnit.SECONDS.toNanos(60);
 
   // 네이버 뉴스 수집 및 기사별 변환
   public List<ArticleCreateRequest> collectNaver(String keyword) {
@@ -110,7 +125,7 @@ public class NewsCollectionService {
   }
 
   // 뉴스 수집, 관심사 필터링 및 저장을 수행한다.
-  public int collectAndSave(
+  private int collectAndSaveInternal(
       Map<UUID, List<String>> interestKeywords,
       Map<String, String> rssSources) {
 
@@ -206,5 +221,59 @@ public class NewsCollectionService {
     }
 
     return false;
+  }
+
+  // 자동 뉴스 수집
+  public int collectAndSave(
+      Map<UUID, List<String>> interestKeywords,
+      Map<String, String> rssSources) {
+
+    collectionLock.lock();
+
+    try {
+      return collectAndSaveInternal(
+          interestKeywords, rssSources
+      );
+    } finally {
+      collectionLock.unlock();
+    }
+  }
+
+  // 사용자 요청에 따른 수동 뉴스 수집
+  public int collectAndSaveForUser(
+      UUID userId,
+      Map<UUID, List<String>> interestKeywords,
+      Map<String, String> rssSources) {
+
+    // 이미 수집 중이라면 요청 거절
+    if (!collectionLock.tryLock()) {
+      throw new BusinessException(
+          ErrorCode.NEWS_COLLECTION_IN_PROGRESS);
+    }
+
+    try {
+      long now = System.nanoTime();
+
+      // 60초가 지난 기록 제거
+      lastRefreshAt.entrySet().removeIf(
+          entry -> now - entry.getValue() >= REFRESH_COOLDOWN
+      );
+
+      // 동일 사용자의 반복 요청 방지
+      if (lastRefreshAt.containsKey(userId)) {
+        throw new BusinessException(
+            ErrorCode.NEWS_REFRESH_TOO_SOON);
+      }
+
+      // 수집 시작 시간 기록
+      lastRefreshAt.put(userId, now);
+
+      return collectAndSaveInternal(
+          interestKeywords, rssSources
+      );
+
+    } finally {
+      collectionLock.unlock();
+    }
   }
 }
