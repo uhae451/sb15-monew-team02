@@ -11,6 +11,10 @@ import com.sprint.mission.sb15monewteam02.article.backup.service.ArticleRestoreS
 import com.sprint.mission.sb15monewteam02.article.dto.*;
 import com.sprint.mission.sb15monewteam02.article.exception.ArticleNotFoundException;
 import com.sprint.mission.sb15monewteam02.article.service.ArticleService;
+import com.sprint.mission.sb15monewteam02.article.collection.dto.NewsRefreshResponse;
+import com.sprint.mission.sb15monewteam02.article.collection.service.NewsRefreshService;
+import com.sprint.mission.sb15monewteam02.common.exception.BusinessException;
+import com.sprint.mission.sb15monewteam02.common.exception.ErrorCode;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -36,6 +40,9 @@ class ArticleControllerTest {
 
   @MockitoBean
   ArticleRestoreService articleRestoreService;
+
+  @MockitoBean
+  NewsRefreshService newsRefreshService;
 
   // 테스트에서 공통으로 사용할 데이터
   private final UUID articleId = UUID.randomUUID();
@@ -383,11 +390,12 @@ class ArticleControllerTest {
     LocalDate date = LocalDate.of(2026, 11, 30);
 
     // given
-    when(articleRestoreService.restore(date, date))
+    when(articleRestoreService.restore(date, date, userId))
         .thenReturn(List.of(articleId));
 
     // when & then
     mockMvc.perform(get("/api/articles/restore")
+            .header(userHeader, userId.toString())
             .param("from", "2026-11-30")
             .param("to", "2026-11-30"))
         .andExpect(status().isOk())
@@ -395,7 +403,7 @@ class ArticleControllerTest {
         .andExpect(jsonPath("$.restoredArticleIds[0]")
             .value(articleId.toString()));
 
-    verify(articleRestoreService).restore(date, date);
+    verify(articleRestoreService).restore(date, date, userId);
   }
 
   // 17. 복구 대상 기사 없음
@@ -405,17 +413,86 @@ class ArticleControllerTest {
     LocalDate date = LocalDate.of(2026, 11, 30);
 
     // given
-    when(articleRestoreService.restore(date, date))
+    when(articleRestoreService.restore(date, date, userId))
         .thenReturn(List.of());
 
     // when & then
     mockMvc.perform(get("/api/articles/restore")
+            .header(userHeader, userId.toString())
             .param("from", "2026-11-30")
             .param("to", "2026-11-30"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.restoredArticleCount").value(0))
         .andExpect(jsonPath("$.restoredArticleIds.length()").value(0));
 
-    verify(articleRestoreService).restore(date, date);
+    verify(articleRestoreService).restore(date, date, userId);
+  }
+
+  // 18.수동으로 정상적인 뉴스 수집 요청
+  @Test
+  void 수동_뉴스_수집을_정상적으로_요청한다() throws Exception {
+
+    when(newsRefreshService.refresh(userId))
+        .thenReturn(new NewsRefreshResponse(2, 15));
+
+    mockMvc.perform(post("/api/articles/refresh")
+            .header(userHeader, userId.toString()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.interestCount").value(2))
+        .andExpect(jsonPath("$.savedCount").value(15));
+
+    verify(newsRefreshService).refresh(userId);
+  }
+
+  // 19. 구독중인 관심사가 없을 경우
+  @Test
+  void 구독_관심사가_없으면_빈_수집_결과를_반환한다() throws Exception {
+
+    when(newsRefreshService.refresh(userId))
+        .thenReturn(new NewsRefreshResponse(0, 0));
+
+    mockMvc.perform(post("/api/articles/refresh")
+            .header(userHeader, userId.toString()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.interestCount").value(0))
+        .andExpect(jsonPath("$.savedCount").value(0));
+  }
+
+  // 20. 60초 이내 재호출하는 경우
+  @Test
+  void 뉴스_수집_중에는_중복_요청을_거절한다() throws Exception {
+
+    when(newsRefreshService.refresh(userId))
+        .thenThrow(new BusinessException(
+            ErrorCode.NEWS_COLLECTION_IN_PROGRESS));
+
+    mockMvc.perform(post("/api/articles/refresh")
+            .header(userHeader, userId.toString()))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ART_003"));
+  }
+
+  // 21. 존재하지 않는 사용자의 요청
+  @Test
+  void 존재하지_않는_사용자의_요청을_거절한다() throws Exception {
+
+    when(newsRefreshService.refresh(userId))
+        .thenThrow(new BusinessException(
+            ErrorCode.USER_NOT_FOUND));
+
+    mockMvc.perform(post("/api/articles/refresh")
+            .header(userHeader, userId.toString()))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("USR_003"));
+  }
+
+  // 22. 사용자ID 헤더가 누락된 경우
+  @Test
+  void 사용자_ID가_없으면_수집_요청을_거절한다() throws Exception {
+
+    mockMvc.perform(post("/api/articles/refresh"))
+        .andExpect(status().isBadRequest());
+
+    verifyNoInteractions(newsRefreshService);
   }
 }

@@ -1,5 +1,6 @@
 package com.sprint.mission.sb15monewteam02.article.collection.batch;
 
+import com.sprint.mission.sb15monewteam02.article.collection.config.NewsRssSources;
 import com.sprint.mission.sb15monewteam02.article.collection.service.NewsCollectionService;
 import com.sprint.mission.sb15monewteam02.article.collection.service.NewsInterestReader;
 import lombok.RequiredArgsConstructor;
@@ -22,13 +23,6 @@ public class NewsCollectionTasklet implements Tasklet {
   private final NewsInterestReader newsInterestReader;
   private final NewsCollectionService newsCollectionService;
 
-  // RSS 뉴스 수집 대상
-  private static final Map<String, String> RSS_SOURCES = Map.of(
-      "한국경제", "https://www.hankyung.com/feed/all-news",
-      "조선일보", "https://www.chosun.com/arc/outboundfeeds/rss/?outputType=xml",
-      "연합뉴스", "https://www.yonhapnewstv.co.kr/browse/feed/"
-  );
-
   // 뉴스 수집 배치 작업 실행
   @Override
   public RepeatStatus execute(
@@ -38,8 +32,9 @@ public class NewsCollectionTasklet implements Tasklet {
     Map<UUID, List<String>> interestKeywords =
         newsInterestReader.read();
 
+    // 공통 RSS 수집 설정 사용
     int savedCount = newsCollectionService.collectAndSave(
-        interestKeywords, RSS_SOURCES
+        interestKeywords, NewsRssSources.RSS_SOURCES
     );
 
     contribution.incrementWriteCount(savedCount);

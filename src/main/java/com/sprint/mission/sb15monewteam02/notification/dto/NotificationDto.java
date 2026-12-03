@@ -13,7 +13,9 @@ public record NotificationDto(
     UUID userId,
     String content,
     ResourceType resourceType,
-    UUID resourceId
+    UUID resourceId,
+    // 댓글 좋아요 알림이 가리키는 기사 (이동용). 관심사 알림은 null
+    UUID articleId
 ) {
 
   public static NotificationDto from(Notification notification) {
@@ -25,7 +27,8 @@ public record NotificationDto(
         notification.getUserId(),
         notification.getContent(),
         notification.getResourceType(),
-        notification.getResourceId()
+        notification.getResourceId(),
+        notification.getArticleId()
     );
   }
 }

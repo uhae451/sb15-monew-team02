@@ -1,5 +1,9 @@
 import closeIcon from "@/assets/icons/close-secondary-24.svg";
-import { getArticles, getArticleSource, restoreArticles } from "@/api/articles";
+import {getArticles,
+  getArticleSource,
+  restoreArticles,
+  refreshArticles,
+} from "@/api/articles";
 import type {
   ArticleListItem,
   ArticlesOrderBy,
@@ -90,6 +94,7 @@ export default function ArticlesPage() {
   const publishDateTo = searchParams.get("publishDateTo") || "";
 
   const [isLoading, setIsLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [hasNext, setHasNext] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [nextAfter, setNextAfter] = useState<string | null>(null);
@@ -484,6 +489,45 @@ export default function ArticlesPage() {
     }
   }, [articleId, articles, stateArticle]);
 
+  const handleRefreshArticles = async () => {
+    if (isRefreshing) return;
+
+    setIsRefreshing(true);
+
+    try {
+      // 즉시 기사 수집 요청 및 최소 3초 로딩
+      const [result] = await Promise.all([
+        refreshArticles(userId),
+        new Promise<void>((resolve) =>
+            setTimeout(resolve, 3000),
+        ),
+      ]);
+
+      if (result.interestCount === 0) {
+        toast.info("먼저 관심사를 구독해주세요.");
+        return;
+      }
+
+      // 수집 완료 후 기사 목록 갱신
+      await fetchInitialData();
+
+      toast.success(
+          `기사 가져오기 완료 (신규 기사 ${result.savedCount}건)`,
+      );
+
+    } catch (error) {
+      const axiosError = error as AxiosError<ApiErrorResponse>;
+
+      toast.error(
+          axiosError.response?.data?.message ||
+          "기사 수집 중 오류가 발생했습니다.",
+      );
+
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
   const handleRestoreArticle = async (data: RestoreArticlesParams) => {
     try {
       const formattedData = {
@@ -491,7 +535,7 @@ export default function ArticlesPage() {
         to: `${data.to.replace(/\./g, "-")}T23:59:59`,
       };
 
-      const result = await restoreArticles(formattedData);
+      const result = await restoreArticles(formattedData, userId);
 
       await fetchInitialData();
 
@@ -577,6 +621,15 @@ export default function ArticlesPage() {
           onClick={recoveryOpenModal}
         >
           기사 복구하기
+        </Button>
+        <Button
+            className="w-full mt-3"
+            variant="secondary"
+            size="sm"
+            disabled={isRefreshing}
+            onClick={handleRefreshArticles}
+        >
+          {isRefreshing ? "기사 가져오는 중..." : "바로 기사 가져오기"}
         </Button>
         <ArticleModal
           isOpen={recoveryIsOpen}

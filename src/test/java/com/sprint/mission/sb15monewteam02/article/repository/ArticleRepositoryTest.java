@@ -1,6 +1,12 @@
 package com.sprint.mission.sb15monewteam02.article.repository;
 
 import com.sprint.mission.sb15monewteam02.article.entity.Article;
+import com.sprint.mission.sb15monewteam02.interest.entity.Interest;
+import com.sprint.mission.sb15monewteam02.interest.entity.Subscription;
+import com.sprint.mission.sb15monewteam02.interest.repository.InterestRepository;
+import com.sprint.mission.sb15monewteam02.interest.repository.SubscriptionRepository;
+import com.sprint.mission.sb15monewteam02.user.entity.User;
+import com.sprint.mission.sb15monewteam02.user.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
@@ -19,6 +25,9 @@ import org.springframework.data.domain.Sort.Direction;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class ArticleRepositoryTest {
   @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+  @Autowired InterestRepository interests;
+  @Autowired SubscriptionRepository subscriptions;
+  @Autowired UserRepository users;
 
   @org.junit.jupiter.params.ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(strings = {"source", "title", "publish_date", "summary"})
@@ -146,5 +155,142 @@ class ArticleRepositoryTest {
     // when / then
     assertThrows(DataIntegrityViolationException.class,
         () -> repository.saveAndFlush(article("https://example.com/duplicate")));
+  }
+
+  // 여러 관심사에 연결된 기사는 중복 조회되지 않으며,
+  // 하나의 관심사를 구독 취소해도 다른 구독이 남아 있으면 조회된다.
+  @Test
+  void 여러_관심사에_연결된_기사의_구독_필터링() {
+
+    User user = users.save(
+        new User("repository-test@example.com", "tester", "password"));
+
+    Interest javaInterest = interests.save(
+        Interest.create("Java", List.of("Java")));
+
+    Interest springInterest = interests.save(
+        Interest.create("Spring", List.of("Spring")));
+
+    subscriptions.save(
+        Subscription.create(javaInterest, user.getId()));
+
+    subscriptions.save(
+        Subscription.create(springInterest, user.getId()));
+
+    Article javaArticle = article("https://example.com/java");
+    javaArticle.replaceInterests(Set.of(javaInterest.getId()));
+
+    Article sharedArticle = article("https://example.com/shared");
+    sharedArticle.replaceInterests(
+        Set.of(javaInterest.getId(), springInterest.getId()));
+
+    repository.save(javaArticle);
+    repository.saveAndFlush(sharedArticle);
+
+    var request = search(
+        null, null, Set.of(), null, null,
+        ArticleOrder.publishDate, Direction.DESC,
+        null, null, 10);
+
+    // 두 관심사를 구독해도 기사는 중복 조회되지 않는다.
+    var before = repository.search(request, user.getId());
+
+    assertEquals(2, before.totalElements());
+    assertEquals(2, before.content().size());
+
+    // Java 관심사만 구독 취소
+    subscriptions.deleteByInterestIdAndUserId(
+        javaInterest.getId(), user.getId());
+
+    // Spring에도 연결된 기사는 유지된다.
+    var after = repository.search(request, user.getId());
+
+    assertEquals(1, after.totalElements());
+    assertEquals(1, after.content().size());
+    assertEquals(sharedArticle.getId(), after.content().get(0).getId());
+
+    // 구독 취소한 관심사로 직접 검색
+    var cancelledRequest = search(
+        null, javaInterest.getId(), Set.of(), null, null,
+        ArticleOrder.publishDate, Direction.DESC,
+        null, null, 10);
+
+    assertTrue(
+        repository.search(cancelledRequest, user.getId())
+            .content().isEmpty());
+
+    // 실제 기사 데이터는 삭제되지 않는다.
+    assertTrue(repository.existsById(javaArticle.getId()));
+  }
+
+  // 구독 중인 기사만 대상으로 페이지네이션을 수행한다.
+  @Test
+  void 구독_기사의_페이지네이션이_정상적으로_동작한다() {
+
+    User user = users.save(
+        new User("pagination-test@example.com", "tester", "password"));
+
+    Interest interest = interests.save(
+        Interest.create("Java 페이지네이션", List.of("Java")));
+
+    subscriptions.save(
+        Subscription.create(interest, user.getId()));
+
+    for (int i = 0; i < 5; i++) {
+
+      Article article = article(
+          "https://example.com/subscribed/" + i);
+
+      article.replaceInterests(Set.of(interest.getId()));
+
+      repository.save(article);
+    }
+
+    // 구독하지 않은 기사 추가
+    repository.saveAndFlush(
+        article("https://example.com/unsubscribed"));
+
+    entityManager.clear();
+
+    Set<UUID> seen = new HashSet<>();
+
+    String cursor = null;
+    String after = null;
+    int pages = 0;
+
+    do {
+
+      var request = search(
+          null, null, Set.of(), null, null,
+          ArticleOrder.publishDate, Direction.DESC,
+          cursor, after, 2);
+
+      var result = repository.search(request, user.getId());
+
+      assertEquals(5, result.totalElements());
+      assertFalse(result.content().isEmpty());
+
+      for (Article row : result.content()) {
+        assertTrue(seen.add(row.getId()));
+        assertEquals(Set.of(interest.getId()), row.getInterestIds());
+      }
+
+      pages++;
+      assertTrue(pages <= 3);
+
+      if (!result.hasNext()) {
+        break;
+      }
+
+      Article last = result.content()
+          .get(result.content().size() - 1);
+
+      cursor = last.getPublishDate().toString();
+      after = last.getId().toString();
+
+    } while (true);
+
+    assertEquals(5, seen.size());
+    assertEquals(3, pages);
   }
 }

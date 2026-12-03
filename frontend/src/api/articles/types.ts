@@ -71,3 +71,9 @@ export type RestoreArticlesResponse = {
   restoredArticleIds: ArticleId[];
   restoredArticleCount: number;
 };
+
+/* 수동 뉴스 수집 - 응답 */
+export type NewsRefreshResponse = {
+  interestCount: number;
+  savedCount: number;
+};

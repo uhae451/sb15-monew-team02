@@ -46,13 +46,15 @@ export async function getArticleSource(): Promise<T.ArticleSource[]> {
 
 /* 뉴스 복구 */
 export async function restoreArticles(
-  params: T.RestoreArticlesParams,
+    params: T.RestoreArticlesParams,
+    requestUserId: UserId,
 ): Promise<T.RestoreArticlesResponse> {
   const { data } = await http.get<T.RestoreArticlesResponse>(
-    "/articles/restore",
-    {
-      params,
-    },
+      "/articles/restore",
+      {
+        params,
+        headers: { "Monew-Request-User-ID": requestUserId },
+      },
   );
   return data;
 }
@@ -65,4 +67,16 @@ export async function deleteArticle(articleId: ArticleId): Promise<void> {
 /* 뉴스 기사 물리 삭제 */
 export async function hardDeleteArticle(articleId: ArticleId): Promise<void> {
   await http.delete<void>(`/articles/${articleId}/hard`);
+}
+
+/* 수동 뉴스 수집 */
+export async function refreshArticles(
+    requestUserId: UserId,
+): Promise<T.NewsRefreshResponse> {
+  const { data } = await http.post<T.NewsRefreshResponse>(
+      "/articles/refresh",
+      undefined,
+      { headers: { "Monew-Request-User-ID": requestUserId } },
+  );
+  return data;
 }

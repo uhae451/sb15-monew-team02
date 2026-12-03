@@ -13,26 +13,27 @@ import org.springframework.data.repository.query.Param;
 
 public interface NotificationRepository extends JpaRepository<Notification, UUID> {
 
-  // 미확인 알림 첫 페이지 (최신순). 다음 페이지 여부 판단을 위해 서비스에서 limit + 1을 넘긴다.
+  // 사용자의 알림 첫 페이지 (읽음/안읽음 모두, 최신순). 다음 페이지 여부 판단을 위해 서비스에서 limit + 1을 넘긴다.
   @Query("""
       SELECT n FROM Notification n
-      WHERE n.userId = :userId AND n.confirmed = false
+      WHERE n.userId = :userId
       ORDER BY n.createdAt DESC, n.id DESC
       """)
-  List<Notification> findUnconfirmed(@Param("userId") UUID userId, Limit limit);
+  List<Notification> findAllByUser(@Param("userId") UUID userId, Limit limit);
 
-  // 미확인 알림 다음 페이지: 커서(이전 페이지 마지막 알림의 생성 시각)보다 먼저 생성된 알림
+  // 사용자의 알림 다음 페이지: 커서(이전 페이지 마지막 알림의 생성 시각)보다 먼저 생성된 알림
   @Query("""
       SELECT n FROM Notification n
-      WHERE n.userId = :userId AND n.confirmed = false AND n.createdAt < :cursor
+      WHERE n.userId = :userId AND n.createdAt < :cursor
       ORDER BY n.createdAt DESC, n.id DESC
       """)
-  List<Notification> findUnconfirmedBefore(
+  List<Notification> findAllByUserBefore(
       @Param("userId") UUID userId,
       @Param("cursor") Instant cursor,
       Limit limit
   );
 
+  // 안읽은 알림 수 (목록 응답의 totalElements)
   long countByUserIdAndConfirmedFalse(UUID userId);
 
   Optional<Notification> findByIdAndUserId(UUID id, UUID userId);

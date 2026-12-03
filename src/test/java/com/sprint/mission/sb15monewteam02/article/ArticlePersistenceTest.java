@@ -5,6 +5,11 @@ import com.sprint.mission.sb15monewteam02.article.entity.*;
 import com.sprint.mission.sb15monewteam02.article.exception.*;
 import com.sprint.mission.sb15monewteam02.article.repository.*;
 import com.sprint.mission.sb15monewteam02.article.service.ArticleService;
+import com.sprint.mission.sb15monewteam02.interest.entity.Interest;
+import com.sprint.mission.sb15monewteam02.interest.repository.InterestRepository;
+import com.sprint.mission.sb15monewteam02.interest.service.SubscriptionService;
+import com.sprint.mission.sb15monewteam02.user.entity.User;
+import com.sprint.mission.sb15monewteam02.user.repository.UserRepository;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
@@ -23,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @DataJpaTest(showSql = false)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(ArticleService.class)
+@Import({ArticleService.class, SubscriptionService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class ArticlePersistenceTest {
@@ -31,6 +36,9 @@ class ArticlePersistenceTest {
   @Autowired ArticleRepository articles;
   @Autowired ArticleViewRepository views;
   @Autowired JdbcTemplate jdbc;
+  @Autowired InterestRepository interests;
+  @Autowired UserRepository users;
+  @Autowired SubscriptionService subscriptions;
 
   @BeforeEach
   void cleanTestRows() {
@@ -127,14 +135,43 @@ class ArticlePersistenceTest {
   }
 
   @Test
+  @Transactional
   void searchMapsViewedStatusFromDatabase() {
+
+    User user = users.save(
+        new User("article-test1@example.com", "user1", "password"));
+
+    User otherUser = users.save(
+        new User("article-test2@example.com", "user2", "password"));
+
+    Interest interest = interests.save(
+        Interest.create("Java 테스트", List.of("Java")));
+
+    subscriptions.subscribe(interest.getId(), user.getId());
+    subscriptions.subscribe(interest.getId(), otherUser.getId());
+
     Article article = service.create(request("viewed-status"));
-    UUID user = UUID.randomUUID();
-    service.recordView(article.getId(), user);
-    var search = new ArticleSearchRequest(null, null, Set.of(), null, null, null, null, null, null, 10);
-    assertTrue(service.search(search, user).content().get(0).viewedByMe());
-    assertFalse(service.search(search, UUID.randomUUID()).content().get(0).viewedByMe());
-    assertFalse(service.search(search, null).content().get(0).viewedByMe());
+
+    service.replaceInterests(
+        article.getId(), Set.of(interest.getId()));
+
+    service.recordView(article.getId(), user.getId());
+
+    var search = new ArticleSearchRequest(
+        null, null, Set.of(), null, null,
+        null, null, null, null, 10);
+
+    assertTrue(
+        service.search(search, user.getId())
+            .content().get(0).viewedByMe());
+
+    assertFalse(
+        service.search(search, otherUser.getId())
+            .content().get(0).viewedByMe());
+
+    assertFalse(
+        service.search(search, null)
+            .content().get(0).viewedByMe());
   }
 
   private List<Boolean> parallel(int count, Callable<Boolean> operation) throws Exception {
@@ -219,5 +256,62 @@ class ArticlePersistenceTest {
     );
 
     assertEquals(Set.of(oldId, newId), savedIds);
+  }
+
+  // 구독 취소 시 해당 사용자의 기사 목록에서 제외한다.
+  @Test
+  @Transactional
+  void 구독_취소한_관심사의_기사는_조회되지_않는다() {
+
+    // given: 사용자 및 관심사 생성
+    User user = users.save(
+        new User("subscriber1@example.com", "user1", "password"));
+
+    User otherUser = users.save(
+        new User("subscriber2@example.com", "user2", "password"));
+
+    Interest interest = interests.save(
+        Interest.create("구독 취소 테스트", List.of("Java")));
+
+    // 두 사용자가 동일한 관심사를 구독
+    subscriptions.subscribe(interest.getId(), user.getId());
+    subscriptions.subscribe(interest.getId(), otherUser.getId());
+
+    // 기사 생성 및 관심사 연결
+    Article article = service.create(request("subscription-test"));
+
+    service.replaceInterests(
+        article.getId(), Set.of(interest.getId()));
+
+    var search = new ArticleSearchRequest(
+        null, null, Set.of(), null, null,
+        null, null, null, null, 10);
+
+    // 구독 취소 전 기사 조회 확인
+    assertEquals(1,
+        service.search(search, user.getId()).totalElements());
+
+    // when: 첫 번째 사용자만 구독 취소
+    subscriptions.unsubscribe(interest.getId(), user.getId());
+
+    // then: 구독 취소한 사용자의 기사 조회 제외
+    assertTrue(
+        service.search(search, user.getId()).content().isEmpty());
+
+    assertEquals(0,
+        service.search(search, user.getId()).totalElements());
+
+    // 다른 사용자는 정상적으로 기사 조회
+    assertEquals(1,
+        service.search(search, otherUser.getId()).totalElements());
+
+    // 실제 기사 데이터는 삭제되지 않음
+    assertTrue(articles.existsById(article.getId()));
+
+    // 재구독하면 기사 다시 조회
+    subscriptions.subscribe(interest.getId(), user.getId());
+
+    assertEquals(1,
+        service.search(search, user.getId()).totalElements());
   }
 }

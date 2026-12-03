@@ -9,6 +9,8 @@ import com.sprint.mission.sb15monewteam02.article.dto.ArticleResponse;
 import com.sprint.mission.sb15monewteam02.article.dto.ArticleSearchRequest;
 import com.sprint.mission.sb15monewteam02.article.dto.ArticleViewResponse;
 import com.sprint.mission.sb15monewteam02.article.service.ArticleService;
+import com.sprint.mission.sb15monewteam02.article.collection.dto.NewsRefreshResponse;
+import com.sprint.mission.sb15monewteam02.article.collection.service.NewsRefreshService;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -34,12 +36,17 @@ public class ArticleController {
   private final ArticleService articleService;
   private final ArticleRestoreService articleRestoreService;
 
+  // 수동 뉴스 수집 서비스
+  private final NewsRefreshService newsRefreshService;
+
   public ArticleController(
       ArticleService articleService,
-      ArticleRestoreService articleRestoreService
+      ArticleRestoreService articleRestoreService,
+      NewsRefreshService newsRefreshService
   ) {
     this.articleService = articleService;
     this.articleRestoreService = articleRestoreService;
+    this.newsRefreshService = newsRefreshService;
   }
 
   // 1. 기사 목록 조회, 검색, 정렬, 페이지네이션
@@ -147,21 +154,37 @@ public class ArticleController {
   @GetMapping("/restore")
   public ResponseEntity<ArticleRestoreResponse> restoreArticles(
       @RequestParam String from,
-      @RequestParam String to
+      @RequestParam String to,
+      @RequestHeader("Monew-Request-User-ID") UUID userId
   ) {
 
     LocalDate fromDate = parseRestoreDate(from);
     LocalDate toDate = parseRestoreDate(to);
 
     List<UUID> restoredArticleIds =
-        articleRestoreService.restore(fromDate, toDate);
+        articleRestoreService.restore(fromDate, toDate, userId);
 
     return ResponseEntity.ok(
         ArticleRestoreResponse.from(restoredArticleIds)
     );
   }
 
-  // 복구 요청 날짜 변환
+  // 8. 사용자 구독 관심사 기반 수동 뉴스 수집
+  @Operation(
+      summary = "바로 기사 가져오기",
+      description = "사용자가 구독 중인 관심사를 기준으로 뉴스를 즉시 수집한다."
+  )
+  @PostMapping("/refresh")
+  public ResponseEntity<NewsRefreshResponse> refreshArticles(
+      @RequestHeader("Monew-Request-User-ID") UUID userId
+  ) {
+
+    return ResponseEntity.ok(
+        newsRefreshService.refresh(userId)
+    );
+  }
+
+  // 9. 복구 요청 날짜 변환
   private LocalDate parseRestoreDate(String value) {
 
     // 추가된 유효성 검사
@@ -184,7 +207,7 @@ public class ArticleController {
     }
   }
 
-  // 8. 프론트엔드 날짜 형식 변환
+  // 10. 프론트엔드 날짜 형식 변환
   private Instant parseDate(String value) {
 
     if (value == null || value.isBlank()) {

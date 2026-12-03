@@ -28,4 +28,14 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM Subscription s WHERE s.interest.id = :interestId")
     int deleteAllByInterestId(@Param("interestId") UUID interestId);
+
+    // 사용자가 구독하고 있는 모든 관심사 ID를 조희(본인 기사만 복구되도록 하기 위해서)
+    @Query("""
+    SELECT s.interest.id
+    FROM Subscription s
+    WHERE s.userId = :userId
+    """)
+    Set<UUID> findAllSubscribedInterestIds(
+        @Param("userId") UUID userId
+    );
 }

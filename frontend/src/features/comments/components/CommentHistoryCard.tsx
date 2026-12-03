@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import subDirectoryIcon from "@/assets/icons/subdirectory.svg";
 import likeDefault from "@/assets/icons/like-default.svg";
 import likeActive from "@/assets/icons/like-active.svg";
@@ -9,6 +10,7 @@ type CommentHistoryCardProps = ActivityComment & {
   mode?: "recent" | "liked";
   isLiked: boolean;
   onLikeClick?: (commentId: CommentId) => void;
+  onClick?: () => void;
 };
 
 export default function CommentHistoryCard({
@@ -20,13 +22,21 @@ export default function CommentHistoryCard({
   createdAt,
   isLiked,
   onLikeClick,
+  onClick,
 }: CommentHistoryCardProps) {
-  const handleHeartClick = () => {
+  // 좋아요 버튼 클릭이 카드 클릭(기사 이동)으로 이어지지 않도록 전파를 막는다
+  const handleHeartClick = (e: MouseEvent) => {
+    e.stopPropagation();
     onLikeClick?.(id);
   };
 
   return (
-    <div className="w-full max-w-[895px] h-auto px-2 py-8 bg-transparent border-none">
+    <div
+      onClick={onClick}
+      className={`w-full max-w-[895px] h-auto px-2 py-8 bg-transparent border-none${
+        onClick ? " cursor-pointer hover:bg-gray-100" : ""
+      }`}
+    >
       <div className="flex mb-4 items-center">
         <div className="flex">
           <p className="text-16-m text-cyan-600">{articleTitle}</p>
@@ -43,9 +53,11 @@ export default function CommentHistoryCard({
       </div>
 
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <img src={subDirectoryIcon} className="w-6 h-6" alt="답글" />
-          <span className="text-18-sb line-clamp-3">{content}</span>
+        <div className="flex items-center gap-4 min-w-0">
+          <img src={subDirectoryIcon} className="w-6 h-6 shrink-0" alt="답글" />
+          <span className="text-18-sb line-clamp-3 whitespace-pre-wrap break-words">
+            {content}
+          </span>
         </div>
         <button
           onClick={handleHeartClick}

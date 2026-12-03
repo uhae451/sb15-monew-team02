@@ -19,6 +19,7 @@ import com.sprint.mission.sb15monewteam02.comment.exception.CommentForbiddenExce
 import com.sprint.mission.sb15monewteam02.comment.exception.CommentLikeNotFoundException;
 import com.sprint.mission.sb15monewteam02.comment.exception.CommentNotFoundException;
 import com.sprint.mission.sb15monewteam02.comment.exception.DuplicateCommentLikeException;
+import com.sprint.mission.sb15monewteam02.comment.exception.InvalidReplyException;
 import com.sprint.mission.sb15monewteam02.comment.exception.UserNotFoundException;
 import com.sprint.mission.sb15monewteam02.comment.mapper.CommentMapper;
 import com.sprint.mission.sb15monewteam02.comment.port.ArticleReader;
@@ -36,10 +37,13 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -63,9 +67,10 @@ public class CommentService {
     UserSummary user = userReader.findActiveUser(request.userId())
         .orElseThrow(() -> new UserNotFoundException());
 
-    Comment saved = commentRepository.save(
-        Comment.create(request.articleId(), request.userId(), request.content().trim())
-    );
+    Comment toSave = buildNewComment(request);
+    Comment saved = commentRepository.save(toSave);
+    commentRepository.flush();
+    syncArticleCommentCount(saved.getArticleId());
 
     eventPublisher.publishCommentCreated(new CommentCreatedEvent(
         saved.getId(),
@@ -76,8 +81,8 @@ public class CommentService {
         saved.getCreatedAt()
     ));
 
-    log.info("Comment created: commentId={}, articleId={}, userId={}",
-        saved.getId(), saved.getArticleId(), saved.getUserId());
+    log.info("Comment created: commentId={}, articleId={}, parentId={}, userId={}",
+        saved.getId(), saved.getArticleId(), saved.getParentId(), saved.getUserId());
     return commentMapper.toResponse(saved, user.nickname(), false);
   }
 
@@ -87,7 +92,6 @@ public class CommentService {
       articleReader.findActiveArticle(condition.articleId())
           .orElseThrow(() -> new ArticleNotFoundException());
     }
-
 
     CommentOrderBy orderBy = condition.orderBy() != null ? condition.orderBy() : CommentOrderBy.CREATED_AT;
     SortDirection direction = condition.direction() != null ? condition.direction() : SortDirection.DESC;
@@ -125,6 +129,7 @@ public class CommentService {
     validateAuthor(comment, requestUserId);
 
     comment.updateContent(request.content().trim());
+    commentRepository.flush();
 
     eventPublisher.publishCommentUpdated(new CommentUpdatedEvent(
         comment.getId(),
@@ -136,16 +141,26 @@ public class CommentService {
 
     String nickname = resolveNickname(comment.getUserId());
     boolean likedByMe = commentLikeRepository.existsByCommentIdAndUserId(commentId, requestUserId);
+    List<CommentResponse> replies = comment.isReply()
+        ? List.of()
+        : mapFlatResponses(commentRepository.findActiveRepliesByParentIds(List.of(commentId)), requestUserId);
 
-    log.info("Comment updated: commentId={}, userId={}", commentId, requestUserId);
-    return commentMapper.toResponse(comment, nickname, likedByMe);
+    log.info("Comment updated: commentId={}, userId={}, edited={}", commentId, requestUserId, comment.isEdited());
+    return commentMapper.toResponse(comment, nickname, likedByMe, replies);
   }
 
   @Transactional
   public void softDeleteComment(UUID commentId) {
     Comment comment = findActiveComment(commentId);
 
+    List<Comment> activeReplies = comment.isReply()
+        ? List.of()
+        : commentRepository.findByParentIdAndDeletedFalse(commentId);
+
     comment.softDelete();
+    activeReplies.forEach(Comment::softDelete);
+    commentRepository.flush();
+    syncArticleCommentCount(comment.getArticleId());
 
     eventPublisher.publishCommentDeleted(new CommentDeletedEvent(
         comment.getId(),
@@ -153,7 +168,15 @@ public class CommentService {
         comment.getUserId(),
         comment.getDeletedAt()
     ));
-    log.info("Comment soft-deleted: commentId={}", commentId);
+    for (Comment reply : activeReplies) {
+      eventPublisher.publishCommentDeleted(new CommentDeletedEvent(
+          reply.getId(),
+          reply.getArticleId(),
+          reply.getUserId(),
+          reply.getDeletedAt()
+      ));
+    }
+    log.info("Comment soft-deleted: commentId={}, cascadedReplies={}", commentId, activeReplies.size());
   }
 
   @Transactional
@@ -161,15 +184,34 @@ public class CommentService {
     Comment comment = commentRepository.findById(commentId)
         .orElseThrow(() -> new CommentNotFoundException());
 
+    List<Comment> childReplies = comment.isReply()
+        ? List.of()
+        : commentRepository.findAllByParentId(commentId);
+
+    for (Comment reply : childReplies) {
+      commentLikeRepository.deleteAllByCommentId(reply.getId());
+      commentRepository.delete(reply);
+    }
+
     int removedLikes = commentLikeRepository.deleteAllByCommentId(commentId);
     commentRepository.delete(comment);
+    commentRepository.flush();
+    syncArticleCommentCount(comment.getArticleId());
 
+    for (Comment reply : childReplies) {
+      eventPublisher.publishCommentHardDeleted(new CommentHardDeletedEvent(
+          reply.getId(),
+          reply.getArticleId(),
+          reply.getUserId()
+      ));
+    }
     eventPublisher.publishCommentHardDeleted(new CommentHardDeletedEvent(
         comment.getId(),
         comment.getArticleId(),
         comment.getUserId()
     ));
-    log.info("Comment hard-deleted: commentId={}, removedLikes={}", commentId, removedLikes);
+    log.info("Comment hard-deleted: commentId={}, removedLikes={}, cascadedReplies={}",
+        commentId, removedLikes, childReplies.size());
   }
 
   @Transactional
@@ -243,6 +285,19 @@ public class CommentService {
     log.info("Comment unliked: commentId={}, userId={}", commentId, requestUserId);
   }
 
+  private Comment buildNewComment(CreateCommentRequest request) {
+    String trimmedContent = request.content().trim();
+    if (request.parentId() == null) {
+      return Comment.create(request.articleId(), request.userId(), trimmedContent);
+    }
+
+    Comment parent = findActiveComment(request.parentId());
+    if (!parent.getArticleId().equals(request.articleId()) || parent.isReply()) {
+      throw new InvalidReplyException();
+    }
+    return Comment.createReply(request.articleId(), request.userId(), parent.getId(), trimmedContent);
+  }
+
   private Comment findActiveComment(UUID commentId) {
     return commentRepository.findByIdAndDeletedFalse(commentId)
         .orElseThrow(() -> new CommentNotFoundException());
@@ -266,18 +321,58 @@ public class CommentService {
     if (pageComments.isEmpty()) {
       return List.of();
     }
-    Set<UUID> likedCommentIds = resolveLikedCommentIds(pageComments, requestUserId);
-    Map<UUID, UserSummary> usersById = resolveUsers(pageComments);
+
+    List<UUID> parentIds = pageComments.stream().map(Comment::getId).toList();
+    List<Comment> replies = commentRepository.findActiveRepliesByParentIds(parentIds);
+
+    List<Comment> allComments = new ArrayList<>(pageComments.size() + replies.size());
+    allComments.addAll(pageComments);
+    allComments.addAll(replies);
+
+    Set<UUID> likedCommentIds = resolveLikedCommentIds(allComments, requestUserId);
+    Map<UUID, UserSummary> usersById = resolveUsers(allComments);
+
+    Map<UUID, List<CommentResponse>> repliesByParentId = replies.stream()
+        .collect(Collectors.groupingBy(
+            Comment::getParentId,
+            LinkedHashMap::new,
+            Collectors.mapping(
+                reply -> commentMapper.toResponse(
+                    reply,
+                    resolveNicknameFromMap(reply.getUserId(), usersById),
+                    likedCommentIds.contains(reply.getId())
+                ),
+                Collectors.toList()
+            )
+        ));
 
     return pageComments.stream()
-        .map(comment -> {
-          String nickname = usersById.getOrDefault(
-              comment.getUserId(),
-              new UserSummary(comment.getUserId(), UNKNOWN_NICKNAME)
-          ).nickname();
-          return commentMapper.toResponse(comment, nickname, likedCommentIds.contains(comment.getId()));
-        })
+        .map(comment -> commentMapper.toResponse(
+            comment,
+            resolveNicknameFromMap(comment.getUserId(), usersById),
+            likedCommentIds.contains(comment.getId()),
+            repliesByParentId.getOrDefault(comment.getId(), List.of())
+        ))
         .toList();
+  }
+
+  private List<CommentResponse> mapFlatResponses(List<Comment> comments, UUID requestUserId) {
+    if (comments.isEmpty()) {
+      return List.of();
+    }
+    Set<UUID> likedCommentIds = resolveLikedCommentIds(comments, requestUserId);
+    Map<UUID, UserSummary> usersById = resolveUsers(comments);
+    return comments.stream()
+        .map(comment -> commentMapper.toResponse(
+            comment,
+            resolveNicknameFromMap(comment.getUserId(), usersById),
+            likedCommentIds.contains(comment.getId())
+        ))
+        .toList();
+  }
+
+  private String resolveNicknameFromMap(UUID userId, Map<UUID, UserSummary> usersById) {
+    return usersById.getOrDefault(userId, new UserSummary(userId, UNKNOWN_NICKNAME)).nickname();
   }
 
   private CursorTokens extractCursorTokens(List<Comment> pageComments, CommentOrderBy orderBy, boolean hasNext) {
@@ -292,16 +387,16 @@ public class CommentService {
     return new CursorTokens(nextCursor, nextAfter);
   }
 
-  private Set<UUID> resolveLikedCommentIds(List<Comment> pageComments, UUID requestUserId) {
-    if (requestUserId == null || pageComments.isEmpty()) {
+  private Set<UUID> resolveLikedCommentIds(List<Comment> comments, UUID requestUserId) {
+    if (requestUserId == null || comments.isEmpty()) {
       return Set.of();
     }
-    List<UUID> commentIds = pageComments.stream().map(Comment::getId).toList();
+    List<UUID> commentIds = comments.stream().map(Comment::getId).toList();
     return commentLikeRepository.findLikedCommentIds(commentIds, requestUserId);
   }
 
-  private Map<UUID, UserSummary> resolveUsers(List<Comment> pageComments) {
-    List<UUID> userIds = pageComments.stream().map(Comment::getUserId).distinct().toList();
+  private Map<UUID, UserSummary> resolveUsers(List<Comment> comments) {
+    List<UUID> userIds = comments.stream().map(Comment::getUserId).distinct().toList();
     return userReader.findUsersByIds(userIds);
   }
 
@@ -309,6 +404,13 @@ public class CommentService {
     return userReader.findActiveUser(userId)
         .map(UserSummary::nickname)
         .orElse(UNKNOWN_NICKNAME);
+  }
+
+  private void syncArticleCommentCount(UUID articleId) {
+    articleReader.syncCommentCount(
+        articleId,
+        () -> commentRepository.countByArticleIdAndDeletedFalse(articleId)
+    );
   }
 
   private record CursorTokens(String nextCursor, String nextAfter) {
