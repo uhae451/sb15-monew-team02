@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import ModalLayout from "@/shared/components/modal/ModalLayout";
-import Input from "@/shared/components/Input";
+import DatePicker from "@/shared/components/DatePicker";
 import Button from "@/shared/components/button/Button";
 import type { RestoreArticlesParams } from "@/api/articles/types";
 
@@ -43,18 +43,22 @@ export default function ArticleModal({
     <ModalLayout isOpen={isOpen} onClose={onClose}>
       <form onSubmit={handleSubmit} className="w-[438px] h-auto gap-10">
         <h2 className="text-24-sb mb-10">기사 복구하기</h2>
-        <Input
-          label="날짜"
+        <div className="pl-1 text-16-m text-gray-600">날짜</div>
+        <DatePicker
           value={fromDate}
-          placeholder="2025.01.01 부터"
-          onChange={(e) => setFromDate(e.target.value)}
+          placeholder="시작 날짜"
+          onChange={setFromDate}
           className="mb-2"
+          label="부터"
+          fixedPopover
         />
-        <Input
+        <DatePicker
           value={toDate}
-          placeholder="2025.01.01 까지"
-          onChange={(e) => setToDate(e.target.value)}
+          placeholder="종료 날짜"
+          onChange={setToDate}
           className="mb-12"
+          label="까지"
+          fixedPopover
         />
 
         <Button className="w-full" disabled={!isFormValid} type="submit">
