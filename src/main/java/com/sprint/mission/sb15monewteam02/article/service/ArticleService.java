@@ -86,7 +86,7 @@ public class ArticleService {
   @Transactional(readOnly = true)
   public ArticlePage search(ArticleSearchRequest request, UUID requestUserId) {
     if (request == null) throw new IllegalArgumentException("request is required");
-    var slice = articleRepository.search(request);
+    var slice = articleRepository.search(request, requestUserId);
     var ids = slice.content().stream().map(Article::getId).toList();
     Set<UUID> viewed = requestUserId == null || ids.isEmpty()
         ? Set.of() : articleViewRepository.findViewedArticleIds(requestUserId, ids);

@@ -68,7 +68,8 @@ public class ArticleServiceTest {
     Article article = validArticle();
     UUID articleId = UUID.randomUUID();
     ReflectionTestUtils.setField(article, "id", articleId);
-    when(articleRepository.search(search)).thenReturn(new ArticleSlice(List.of(article), true, 2));
+    when(articleRepository.search(search, user))
+        .thenReturn(new ArticleSlice(List.of(article), true, 2));
     when(articleViewRepository.findViewedArticleIds(user, List.of(articleId))).thenReturn(Set.of(articleId));
     var page = articleService.search(search, user);
     assertNotNull(page);
@@ -86,7 +87,8 @@ public class ArticleServiceTest {
   void emptyPageHasNoNextCursor() {
     var search = new ArticleSearchRequest(
         null, null, Set.of(), null, null, null, null, null, null, 10);
-    when(articleRepository.search(search)).thenReturn(new ArticleSlice(List.of(), false, 0));
+    when(articleRepository.search(search, null))
+        .thenReturn(new ArticleSlice(List.of(), false, 0));
     var page = articleService.search(search, null);
     assertNotNull(page);
     assertTrue(page.content().isEmpty());
