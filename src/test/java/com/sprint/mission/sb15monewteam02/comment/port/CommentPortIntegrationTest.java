@@ -258,4 +258,52 @@ class CommentPortIntegrationTest {
     assertThat(errors).isEmpty();
     assertThat(articleService.getArticleResponse(article.getId(), null).commentCount()).isEqualTo(threadCount);
   }
+
+  @Test
+  @DisplayName("대댓글 작성·수정(edited)·좋아요·원댓글 삭제 시 하위 대댓글 연쇄 삭제 및 기사 댓글 수 동기화가 정상 동작한다")
+  void replyAndEditedLifecycleWithCascadeDelete() {
+    User rootAuthor = userRepository.save(new User("root@monew.com", "원댓글유저", "pw1234!"));
+    User replier = userRepository.save(new User("reply@monew.com", "답글유저", "pw1234!"));
+    Article article = articleRepository.save(new Article(
+        "NAVER",
+        "https://news.example.com/reply-lifecycle",
+        "대댓글 기사",
+        Instant.parse("2026-12-03T00:00:00Z"),
+        "요약"
+    ));
+
+    CommentResponse root = commentService.createComment(
+        new CreateCommentRequest(article.getId(), rootAuthor.getId(), "원댓글 내용")
+    );
+    CommentResponse reply = commentService.createComment(
+        new CreateCommentRequest(article.getId(), replier.getId(), "대댓글 내용", root.id())
+    );
+    assertThat(articleService.getArticleResponse(article.getId(), null).commentCount()).isEqualTo(2L);
+
+    // 좋아요만 눌렀을 때는 edited가 false로 유지되어야 한다
+    commentService.likeComment(root.id(), replier.getId());
+    // 대댓글 본문 수정 시 edited가 true로 변경되어야 한다
+    commentService.updateComment(reply.id(), replier.getId(), new UpdateCommentRequest("대댓글 수정본"));
+
+    CursorPageResponse<CommentResponse> page = commentService.getComments(
+        new CommentSearchCondition(article.getId(), CommentOrderBy.CREATED_AT, SortDirection.ASC, null, null, 10),
+        replier.getId()
+    );
+    assertThat(page.content()).hasSize(1);
+    assertThat(page.totalElements()).isEqualTo(2L);
+    assertThat(page.content().get(0).edited()).isFalse();
+    assertThat(page.content().get(0).likedByMe()).isTrue();
+    assertThat(page.content().get(0).replies()).hasSize(1);
+    assertThat(page.content().get(0).replies().get(0).edited()).isTrue();
+    assertThat(page.content().get(0).replies().get(0).content()).isEqualTo("대댓글 수정본");
+
+    // 원댓글 논리 삭제 -> 하위 대댓글까지 함께 논리 삭제되어 활성 댓글 수 0
+    commentService.softDeleteComment(root.id());
+    assertThat(articleService.getArticleResponse(article.getId(), null).commentCount()).isZero();
+
+    // 원댓글 물리 삭제 -> 하위 대댓글 및 좋아요까지 모두 제거
+    commentService.hardDeleteComment(root.id());
+    assertThat(commentRepository.findById(root.id())).isEmpty();
+    assertThat(commentRepository.findById(reply.id())).isEmpty();
+  }
 }

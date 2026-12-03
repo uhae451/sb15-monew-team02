@@ -28,10 +28,12 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 
 /**
  * UserService 단위 테스트
@@ -182,13 +184,16 @@ class UserServiceTest {
             assertThat(result.email()).isEqualTo("test@example.com");
         }
         @Test
-        @DisplayName("존재하지 않는 이메일이면 InvalidCredentialsException이 발생한다")
+        @DisplayName("존재하지 않는 이메일이어도 비밀번호 비교를 1번 실행하고 InvalidCredentialsException이 발생한다")
         void fail_emailNotFound() {
             // given
             given(userRepository.findByEmail(any())).willReturn(Optional.empty());
             // when then
             assertThatThrownBy(() -> userService.login(request))
                     .isInstanceOf(InvalidCredentialsException.class);
+            // 비교를 건너뛰면 이 경로만 빨라져서 응답 시간으로 가입 여부가 드러난다 (#54)
+            // 어떤 해시와 비교하는지(더미 해시)는 구현에 맡긴다
+            then(passwordEncoder).should(times(1)).matches(eq("password123"), any());
         }
 
         @Test
@@ -201,15 +206,31 @@ class UserServiceTest {
             // when then
             assertThatThrownBy(() -> userService.login(request))
                     .isInstanceOf(InvalidCredentialsException.class);
+            then(passwordEncoder).should(times(1)).matches(eq("password123"), any());
         }
         @Test
-        @DisplayName("논리 삭제된 사용자는 로그인할 수 없다")
+        @DisplayName("논리 삭제된 사용자여도 비밀번호 비교를 1번 실행하고 InvalidCredentialsException이 발생한다")
         void fail_deletedUser() {
-            User user = new User("test@example.com", "테스터", "password123");
+            User user = new User("test@example.com", "테스터", "encoded-password");
             user.delete();
             // given
             given(userRepository.findByEmail(any())).willReturn(Optional.of(user));
             // when then
+            assertThatThrownBy(() -> userService.login(request))
+                    .isInstanceOf(InvalidCredentialsException.class);
+            // 삭제된 사용자도 가입된 이메일과 같은 시간이 걸려야 한다 (#54)
+            then(passwordEncoder).should(times(1)).matches(eq("password123"), any());
+        }
+
+        @Test
+        @DisplayName("논리 삭제된 사용자는 비밀번호가 맞아도 로그인할 수 없다")
+        void fail_deletedUser_evenIfPasswordMatches() {
+            User user = new User("test@example.com", "테스터", "encoded-password");
+            user.delete();
+            // given: 비교 결과가 true여도 (실제 해시든 더미 해시든)
+            given(userRepository.findByEmail(any())).willReturn(Optional.of(user));
+            given(passwordEncoder.matches(any(), any())).willReturn(true);
+            // when then: 비교를 추가하면서 삭제 확인이 비교 결과에 묻히지 않아야 한다
             assertThatThrownBy(() -> userService.login(request))
                     .isInstanceOf(InvalidCredentialsException.class);
         }

@@ -19,6 +19,7 @@ import com.sprint.mission.sb15monewteam02.comment.exception.CommentForbiddenExce
 import com.sprint.mission.sb15monewteam02.comment.exception.CommentLikeNotFoundException;
 import com.sprint.mission.sb15monewteam02.comment.exception.CommentNotFoundException;
 import com.sprint.mission.sb15monewteam02.comment.exception.DuplicateCommentLikeException;
+import com.sprint.mission.sb15monewteam02.comment.exception.InvalidReplyException;
 import com.sprint.mission.sb15monewteam02.comment.exception.UserNotFoundException;
 import com.sprint.mission.sb15monewteam02.comment.mapper.CommentMapper;
 import com.sprint.mission.sb15monewteam02.comment.port.ArticleReader;
@@ -408,5 +409,155 @@ class CommentServiceTest {
     assertThat(page.hasNext()).isTrue();
     assertThat(page.nextCursor()).isEqualTo(t1.toString());
     assertThat(page.nextAfter()).isEqualTo(t1.toString());
+  }
+
+  @Test
+  @DisplayName("댓글 내용이 변경되면 edited가 true가 되고 동일 내용이면 false를 유지한다")
+  void updateCommentSetsEditedFlagOnlyWhenContentChanges() {
+    UUID articleId = UUID.randomUUID();
+    UUID authorId = UUID.randomUUID();
+    UUID commentId = UUID.randomUUID();
+
+    Comment comment = Comment.createWithMetrics(articleId, authorId, "원본 내용", 0L, Instant.now());
+    ReflectionTestUtils.setField(comment, "id", commentId);
+
+    given(commentRepository.findByIdAndDeletedFalse(commentId)).willReturn(Optional.of(comment));
+    given(userReader.findActiveUser(authorId)).willReturn(Optional.of(new UserSummary(authorId, "작성자")));
+    given(commentLikeRepository.existsByCommentIdAndUserId(commentId, authorId)).willReturn(false);
+
+    CommentResponse unchanged = commentService.updateComment(
+        commentId, authorId, new UpdateCommentRequest("  원본 내용  ")
+    );
+    assertThat(unchanged.edited()).isFalse();
+
+    CommentResponse modified = commentService.updateComment(
+        commentId, authorId, new UpdateCommentRequest("변경된 내용")
+    );
+    assertThat(modified.edited()).isTrue();
+    assertThat(modified.content()).isEqualTo("변경된 내용");
+  }
+
+  @Test
+  @DisplayName("원댓글에 대한 1단계 대댓글 등록은 성공하고, 대댓글에 재답글 또는 타 기사 댓글 답글은 InvalidReplyException이 발생한다")
+  void createReplySuccessAndDepthOrArticleValidation() {
+    UUID articleId = UUID.randomUUID();
+    UUID otherArticleId = UUID.randomUUID();
+    UUID userId = UUID.randomUUID();
+    UUID parentId = UUID.randomUUID();
+    UUID replyId = UUID.randomUUID();
+
+    Comment rootComment = Comment.createWithMetrics(articleId, UUID.randomUUID(), "원댓글", 0L, Instant.now());
+    ReflectionTestUtils.setField(rootComment, "id", parentId);
+
+    given(articleReader.findActiveArticle(articleId))
+        .willReturn(Optional.of(new ArticleSummary(articleId, "뉴스")));
+    given(userReader.findActiveUser(userId))
+        .willReturn(Optional.of(new UserSummary(userId, "답글러")));
+    given(commentRepository.findByIdAndDeletedFalse(parentId))
+        .willReturn(Optional.of(rootComment));
+    given(commentRepository.save(any(Comment.class))).willAnswer(invocation -> {
+      Comment saved = invocation.getArgument(0);
+      ReflectionTestUtils.setField(saved, "id", replyId);
+      ReflectionTestUtils.setField(saved, "createdAt", Instant.now());
+      return saved;
+    });
+
+    CommentResponse replyResponse = commentService.createComment(
+        new CreateCommentRequest(articleId, userId, "대댓글입니다", parentId)
+    );
+    assertThat(replyResponse.parentId()).isEqualTo(parentId);
+    assertThat(replyResponse.edited()).isFalse();
+
+    // 2단계 대댓글 시도 -> 실패
+    Comment existingReply = Comment.createReplyWithMetrics(
+        articleId, parentId, userId, "대댓글", 0L, Instant.now()
+    );
+    ReflectionTestUtils.setField(existingReply, "id", replyId);
+    given(commentRepository.findByIdAndDeletedFalse(replyId)).willReturn(Optional.of(existingReply));
+
+    assertThatThrownBy(() -> commentService.createComment(
+        new CreateCommentRequest(articleId, userId, "대대댓글 시도", replyId)
+    )).isInstanceOf(InvalidReplyException.class);
+
+    // 다른 기사의 원댓글을 parentId로 지정 -> 실패
+    given(articleReader.findActiveArticle(otherArticleId))
+        .willReturn(Optional.of(new ArticleSummary(otherArticleId, "다른 뉴스")));
+    assertThatThrownBy(() -> commentService.createComment(
+        new CreateCommentRequest(otherArticleId, userId, "교차 기사 답글", parentId)
+    )).isInstanceOf(InvalidReplyException.class);
+  }
+
+  @Test
+  @DisplayName("댓글 목록 조회 시 각 원댓글의 replies에 대댓글 목록과 likedByMe·edited가 함께 매핑된다")
+  void getCommentsIncludesRepliesUnderParentComments() {
+    UUID articleId = UUID.randomUUID();
+    UUID rootUser = UUID.randomUUID();
+    UUID replyUser = UUID.randomUUID();
+    UUID viewerId = UUID.randomUUID();
+    Instant t1 = Instant.parse("2026-11-23T10:00:00Z");
+    Instant t2 = Instant.parse("2026-11-23T10:05:00Z");
+
+    Comment root = Comment.createWithMetrics(articleId, rootUser, "원댓글", 2L, t1);
+    ReflectionTestUtils.setField(root, "id", UUID.randomUUID());
+
+    Comment reply = Comment.createReplyWithMetrics(articleId, root.getId(), replyUser, "초기 답글", 1L, t2);
+    ReflectionTestUtils.setField(reply, "id", UUID.randomUUID());
+    reply.updateContent("수정된 답글");
+
+    given(articleReader.findActiveArticle(articleId))
+        .willReturn(Optional.of(new ArticleSummary(articleId, "기사")));
+    given(commentRepository.findByCursor(articleId, CommentOrderBy.CREATED_AT, SortDirection.ASC, null, null, 5))
+        .willReturn(List.of(root));
+    given(commentRepository.findActiveRepliesByParentIds(List.of(root.getId())))
+        .willReturn(List.of(reply));
+    given(commentRepository.countByArticleIdAndDeletedFalse(articleId)).willReturn(2L);
+    given(commentLikeRepository.findLikedCommentIds(List.of(root.getId(), reply.getId()), viewerId))
+        .willReturn(Set.of(reply.getId()));
+    given(userReader.findUsersByIds(any())).willReturn(Map.of(
+        rootUser, new UserSummary(rootUser, "원댓글러"),
+        replyUser, new UserSummary(replyUser, "답글러")
+    ));
+
+    CursorPageResponse<CommentResponse> page = commentService.getComments(
+        new CommentSearchCondition(articleId, CommentOrderBy.CREATED_AT, SortDirection.ASC, null, null, 5),
+        viewerId
+    );
+
+    assertThat(page.content()).hasSize(1);
+    CommentResponse rootDto = page.content().get(0);
+    assertThat(rootDto.replies()).hasSize(1);
+    CommentResponse replyDto = rootDto.replies().get(0);
+    assertThat(replyDto.parentId()).isEqualTo(root.getId());
+    assertThat(replyDto.userNickname()).isEqualTo("답글러");
+    assertThat(replyDto.likedByMe()).isTrue();
+    assertThat(replyDto.edited()).isTrue();
+  }
+
+  @Test
+  @DisplayName("원댓글 논리·물리 삭제 시 하위 대댓글도 함께 논리·물리 삭제된다")
+  void deleteRootCommentCascadesToReplies() {
+    UUID articleId = UUID.randomUUID();
+    UUID rootId = UUID.randomUUID();
+    UUID replyId = UUID.randomUUID();
+    Comment root = Comment.createWithMetrics(articleId, UUID.randomUUID(), "원댓글", 0L, Instant.now());
+    ReflectionTestUtils.setField(root, "id", rootId);
+    Comment reply = Comment.createReplyWithMetrics(articleId, rootId, UUID.randomUUID(), "대댓글", 0L, Instant.now());
+    ReflectionTestUtils.setField(reply, "id", replyId);
+
+    given(commentRepository.findByIdAndDeletedFalse(rootId)).willReturn(Optional.of(root));
+    given(commentRepository.findByParentIdAndDeletedFalse(rootId)).willReturn(List.of(reply));
+
+    commentService.softDeleteComment(rootId);
+    assertThat(root.isDeleted()).isTrue();
+    assertThat(reply.isDeleted()).isTrue();
+
+    given(commentRepository.findById(rootId)).willReturn(Optional.of(root));
+    given(commentRepository.findAllByParentId(rootId)).willReturn(List.of(reply));
+
+    commentService.hardDeleteComment(rootId);
+    verify(commentLikeRepository).deleteAllByCommentId(replyId);
+    verify(commentRepository).delete(reply);
+    verify(commentLikeRepository).deleteAllByCommentId(rootId);
+    verify(commentRepository).delete(root);
   }
 }
