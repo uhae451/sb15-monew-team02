@@ -3,3 +3,10 @@ spring:
     name: sb15-monew-team02
   mongodb:
     uri: mongodb://monew:monew@localhost:27017/monew?authSource=admin
+
+# 개발 환경 기사 백업 설정은 로컬
+monew:
+  backup:
+    storage: local
+    local:
+      path: ./backups/articles

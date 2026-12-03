@@ -45,11 +45,13 @@ management:
 monew:
   backup:
     storage: local
-    local:
-      path: ./backups/articles
     scheduler:
       enabled: true
       cron: "0 30 * * * *"
+
+    local:
+      path: ./backups/articles
+
   news:
     scheduler:
       enabled: true
