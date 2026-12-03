@@ -147,14 +147,15 @@ public class ArticleController {
   @GetMapping("/restore")
   public ResponseEntity<ArticleRestoreResponse> restoreArticles(
       @RequestParam String from,
-      @RequestParam String to
+      @RequestParam String to,
+      @RequestHeader("Monew-Request-User-ID") UUID userId
   ) {
 
     LocalDate fromDate = parseRestoreDate(from);
     LocalDate toDate = parseRestoreDate(to);
 
     List<UUID> restoredArticleIds =
-        articleRestoreService.restore(fromDate, toDate);
+        articleRestoreService.restore(fromDate, toDate, userId);
 
     return ResponseEntity.ok(
         ArticleRestoreResponse.from(restoredArticleIds)
