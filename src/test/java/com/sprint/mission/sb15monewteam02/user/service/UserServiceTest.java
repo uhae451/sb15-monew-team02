@@ -9,6 +9,7 @@ import com.sprint.mission.sb15monewteam02.user.dto.UserLoginRequest;
 import com.sprint.mission.sb15monewteam02.user.dto.UserUpdateRequest;
 import com.sprint.mission.sb15monewteam02.user.entity.User;
 import com.sprint.mission.sb15monewteam02.user.event.UserHardDeletedEvent;
+import com.sprint.mission.sb15monewteam02.user.repository.RefreshTokenRepository;
 import com.sprint.mission.sb15monewteam02.user.repository.UserRepository;
 import com.sprint.mission.sb15monewteam02.user.service.UserService;
 import org.junit.jupiter.api.DisplayName;
@@ -50,6 +51,9 @@ class UserServiceTest {
 
     @Mock
     private PasswordEncoder passwordEncoder;   // 가짜 암호화기 (실제 BCrypt 동작은 PasswordEncoderConfigTest에서 검증)
+
+    @Mock
+    private RefreshTokenRepository refreshTokenRepository;   // 삭제 시 로그인 상태(Refresh Token) 정리 확인용 (#70)
 
     @InjectMocks
     private UserService userService;         // 위 가짜 Repository를 주입받은 진짜 Service
@@ -326,12 +330,24 @@ class UserServiceTest {
         }
 
         @Test
+        @DisplayName("삭제하면 그 사용자의 Refresh Token을 전부 지워 다른 기기의 로그인도 끝낸다 (#70)")
+        void revokesRefreshTokens() {
+            User user = new User("test@example.com", "테스터", "password123");
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            userService.softDelete(userId);
+
+            then(refreshTokenRepository).should().deleteAllByUserId(userId);
+        }
+
+        @Test
         @DisplayName("존재하지 않는 사용자면 UserNotFoundException이 발생한다")
         void fail_userNotFound() {
             given(userRepository.findById(userId)).willReturn(Optional.empty());
 
             assertThatThrownBy(() -> userService.softDelete(userId))
                     .isInstanceOf(UserNotFoundException.class);
+            then(refreshTokenRepository).should(never()).deleteAllByUserId(any());
         }
 
         @Test
@@ -360,6 +376,17 @@ class UserServiceTest {
             userService.hardDelete(userId);
 
             then(userRepository).should().delete(user);
+        }
+
+        @Test
+        @DisplayName("삭제하면 그 사용자의 Refresh Token도 전부 지운다 (#70)")
+        void revokesRefreshTokens() {
+            User user = new User("test@example.com", "테스터", "password123");
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            userService.hardDelete(userId);
+
+            then(refreshTokenRepository).should().deleteAllByUserId(userId);
         }
 
         @Test
@@ -401,6 +428,7 @@ class UserServiceTest {
             then(userRepository).should(never()).delete(any());
             // 삭제하지 않았으므로 이벤트도 발행하지 않는다
             then(eventPublisher).should(never()).publishEvent(any());
+            then(refreshTokenRepository).should(never()).deleteAllByUserId(any());
         }
     }
 }
