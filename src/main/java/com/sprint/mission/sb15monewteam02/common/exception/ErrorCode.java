@@ -35,6 +35,7 @@ public enum ErrorCode {
 
   // 사용자(USR)
   USER_NOT_FOUND("USR_003", "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+  DUPLICATE_NICKNAME("USR_004", "이미 사용 중인 닉네임입니다.", HttpStatus.CONFLICT),
 
   // 댓글(CMT)
   COMMENT_NOT_FOUND("CMT_001", "댓글을 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
