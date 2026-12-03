@@ -6,19 +6,34 @@ import com.sprint.mission.sb15monewteam02.comment.entity.Comment;
 import com.sprint.mission.sb15monewteam02.comment.entity.CommentLike;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
 @Component
 public class CommentMapper {
 
   public CommentResponse toResponse(Comment comment, String userNickname, boolean likedByMe) {
+    return toResponse(comment, userNickname, likedByMe, List.of());
+  }
+
+  public CommentResponse toResponse(
+      Comment comment,
+      String userNickname,
+      boolean likedByMe,
+      List<CommentResponse> replies
+  ) {
     return new CommentResponse(
         comment.getId(),
         comment.getArticleId(),
+        comment.getParentId(),
         comment.getUserId(),
         userNickname,
         comment.getContent(),
         comment.getLikeCount(),
         likedByMe,
-        comment.getCreatedAt()
+        comment.isEdited(),
+        comment.getCreatedAt(),
+        comment.getUpdatedAt() != null ? comment.getUpdatedAt() : comment.getCreatedAt(),
+        replies
     );
   }
 

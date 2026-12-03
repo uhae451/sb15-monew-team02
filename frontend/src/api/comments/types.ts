@@ -4,12 +4,16 @@ import type { UserId, ArticleId, CommentId, CommentLikeId } from "@/types/ids";
 export type CommentItem = {
   id: CommentId;
   articleId: ArticleId;
+  parentId?: CommentId | null;
   userId: UserId;
   userNickname: string;
   content: string;
   likeCount: number;
   likedByMe: boolean;
+  edited?: boolean;
   createdAt: string;
+  updatedAt?: string;
+  replies?: CommentItem[];
 };
 
 /* 댓글 정렬 키 */
@@ -40,6 +44,7 @@ export type CreateCommentBody = {
   articleId: ArticleId;
   userId: UserId;
   content: string;
+  parentId?: CommentId | null;
 };
 
 /* 댓글 좋아요 등록 - 응답 */

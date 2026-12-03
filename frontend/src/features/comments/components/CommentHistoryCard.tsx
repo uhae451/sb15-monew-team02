@@ -53,9 +53,11 @@ export default function CommentHistoryCard({
       </div>
 
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <img src={subDirectoryIcon} className="w-6 h-6" alt="답글" />
-          <span className="text-18-sb line-clamp-3">{content}</span>
+        <div className="flex items-center gap-4 min-w-0">
+          <img src={subDirectoryIcon} className="w-6 h-6 shrink-0" alt="답글" />
+          <span className="text-18-sb line-clamp-3 whitespace-pre-wrap break-words">
+            {content}
+          </span>
         </div>
         <button
           onClick={handleHeartClick}
