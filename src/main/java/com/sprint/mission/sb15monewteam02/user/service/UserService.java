@@ -18,6 +18,7 @@ import com.sprint.mission.sb15monewteam02.user.event.UserHardDeletedEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import static com.sprint.mission.sb15monewteam02.common.exception.ErrorCode.DUPLICATE_EMAIL;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import com.sprint.mission.sb15monewteam02.common.exception.DuplicateNicknameException;
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +33,10 @@ public class UserService {
         // 이미 있는 이메일일 때 예외처리
         if (userRepository.existsByEmail(request.email())){
             throw new DuplicateEmailException();
+        }
+        // 이미 쓰는 닉네임일 때 예외처리 (탈퇴한 사용자의 닉네임 포함, #61)
+        if (userRepository.existsByNickname(request.nickname())) {
+            throw new DuplicateNicknameException();
         }
         // create(): 저장 전에 암호화
         String encodedPassword = passwordEncoder.encode(request.password());
@@ -63,6 +68,11 @@ public class UserService {
     @Transactional
     public UserDto update(UUID userId, UserUpdateRequest request) {
         User user = findActiveUser(userId);
+        // 자기 현재 닉네임이 아니고 다른 사용자가 쓰는 닉네임이면 예외처리 (#61)
+        if (!user.getNickname().equals(request.nickname())
+                && userRepository.existsByNickname(request.nickname())) {
+            throw new DuplicateNicknameException();
+        }
         user.updateNickname(request.nickname());   // 변경 감지로 저장된다
         return UserDto.from(user);
     }
