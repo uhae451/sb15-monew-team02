@@ -35,7 +35,7 @@ public class CommentRepositoryImpl implements CommentRepositoryCustom {
     boolean ascending = resolvedDirection == SortDirection.ASC;
 
     StringBuilder jpql = new StringBuilder(
-        "SELECT c FROM Comment c WHERE c.articleId = :articleId AND c.deleted = false"
+        "SELECT c FROM Comment c WHERE c.articleId = :articleId AND c.deleted = false AND c.parentId IS NULL"
     );
     Map<String, Object> params = new HashMap<>();
     params.put("articleId", articleId);

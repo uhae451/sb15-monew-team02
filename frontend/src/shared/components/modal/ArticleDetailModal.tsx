@@ -92,6 +92,11 @@ export default function ArticleDetailModal({
       setHasNext(response.hasNext);
       setNextCursor(response.nextCursor);
       setNextAfter(response.nextAfter);
+      setArticle((prev) =>
+        prev && prev.commentCount !== response.totalElements
+          ? { ...prev, commentCount: response.totalElements }
+          : prev,
+      );
     } catch (error) {
       console.error(error);
     } finally {
@@ -138,11 +143,12 @@ export default function ArticleDetailModal({
   ]);
 
   useEffect(() => {
-    if (article) {
+    if (article?.id) {
       setComments([]);
       fetchInitialData();
     }
-  }, [fetchInitialData, article, orderBy]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [article?.id, orderBy]);
 
   useEffect(() => {
     if (isLoading) return;
@@ -191,9 +197,18 @@ export default function ArticleDetailModal({
     }
   };
 
+  const findTargetComment = (targetId: CommentId): CommentItem | undefined => {
+    for (const root of comments) {
+      if (root.id === targetId) return root;
+      const foundReply = root.replies?.find((r) => r.id === targetId);
+      if (foundReply) return foundReply;
+    }
+    return undefined;
+  };
+
   const handleLikeClick = async (commentId: CommentId) => {
     try {
-      const comment = comments.find((c) => c.id === commentId);
+      const comment = findTargetComment(commentId);
       if (!comment) return;
 
       if (comment.likedByMe) {
@@ -212,7 +227,7 @@ export default function ArticleDetailModal({
     try {
       await updateComment(commentId, { content: newContent }, userId);
 
-      fetchInitialData();
+      await fetchInitialData();
       toast.success("댓글이 수정되었습니다.");
     } catch (error) {
       console.error(error);
@@ -236,6 +251,26 @@ export default function ArticleDetailModal({
       toast.success("댓글 작성 완료");
     } catch (error) {
       console.error(error);
+    }
+  };
+
+  const handleAddReply = async (parentId: CommentId, content: string) => {
+    if (!article || !content.trim()) return;
+
+    try {
+      await createComment({
+        articleId: article.id,
+        userId,
+        content: content.trim(),
+        parentId,
+      });
+
+      await fetchInitialData();
+      toast.success("답글 작성 완료");
+    } catch (error) {
+      console.error(error);
+      toast.error("답글 작성 중 오류가 발생했습니다.");
+      throw error;
     }
   };
 
@@ -351,8 +386,12 @@ export default function ArticleDetailModal({
                   likeCount={comment.likeCount}
                   content={comment.content}
                   isLiked={comment.likedByMe}
+                  edited={Boolean(comment.edited)}
+                  replies={comment.replies ?? []}
+                  currentUserId={userId}
                   onLikeClick={handleLikeClick}
                   onEditSave={handleEditSave}
+                  onReplySubmit={handleAddReply}
                   commentId={comment.id}
                   isMyComment={comment.userId === userId}
                   onDelete={handleDeleteComment}

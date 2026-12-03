@@ -241,4 +241,40 @@ class CommentRepositoryTest {
     assertThatThrownBy(() -> CommentOrderBy.from("invalid"))
         .isInstanceOf(BusinessException.class);
   }
+
+  @Test
+  @DisplayName("커서 페이지네이션은 원댓글만 조회하며 대댓글은 부모 ID 기준으로 등록순 조회된다")
+  void findByCursorExcludesRepliesAndBatchFetchesActiveRepliesInOrder() {
+    UUID articleId = UUID.randomUUID();
+    UUID userId = UUID.randomUUID();
+    Instant base = Instant.parse("2026-11-23T10:00:00Z");
+
+    Comment root1 = commentRepository.save(Comment.createWithMetrics(articleId, userId, "원댓글1", 1L, base));
+    Comment root2 = commentRepository.save(Comment.createWithMetrics(articleId, userId, "원댓글2", 5L, base.plusSeconds(10)));
+    Comment reply2 = commentRepository.save(
+        Comment.createReplyWithMetrics(articleId, root1.getId(), userId, "답글2", 100L, base.plusSeconds(30))
+    );
+    Comment reply1 = commentRepository.save(
+        Comment.createReplyWithMetrics(articleId, root1.getId(), userId, "답글1", 50L, base.plusSeconds(20))
+    );
+    Comment deletedReply = commentRepository.save(
+        Comment.createReplyWithMetrics(articleId, root1.getId(), userId, "삭제된답글", 0L, base.plusSeconds(40))
+    );
+    deletedReply.softDelete();
+    reply1.updateContent("수정된 답글1");
+    entityManager.flush();
+    entityManager.clear();
+
+    List<Comment> rootsByLikes = commentRepository.findByCursor(
+        articleId, CommentOrderBy.LIKE_COUNT, SortDirection.DESC, null, null, 10
+    );
+    assertThat(rootsByLikes).extracting(Comment::getId).containsExactly(root2.getId(), root1.getId());
+
+    List<Comment> activeReplies = commentRepository.findActiveRepliesByParentIds(
+        List.of(root1.getId(), root2.getId())
+    );
+    assertThat(activeReplies).extracting(Comment::getId).containsExactly(reply1.getId(), reply2.getId());
+    assertThat(activeReplies.get(0).isEdited()).isTrue();
+    assertThat(activeReplies.get(1).isEdited()).isFalse();
+  }
 }
