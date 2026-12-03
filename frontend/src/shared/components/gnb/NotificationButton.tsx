@@ -6,6 +6,8 @@ import { useNotifications } from "@/features/notifications/hooks/useNotification
 import { useAuthInfo } from "@/features/auth/hooks/useAuthInfo";
 import type { UserId } from "@/types/ids";
 import { useClosePopup } from "@/shared/hooks/useClosePopup";
+import useArticleDetailModal from "@/shared/hooks/useArticleDetailModal";
+import ArticleDetailModal from "@/shared/components/modal/ArticleDetailModal";
 
 type NotificationButtonProps = {
   pageSize?: number; // 기본 50
@@ -37,6 +39,14 @@ export default function NotificationButton({
   };
   useClosePopup(panelRef, closePanel, isOpen);
 
+  // 댓글 좋아요 알림을 누르면 패널은 닫고 기사 상세 팝업을 띄운다.
+  // 패널이 닫혀도 팝업이 유지되도록 패널 밖(버튼 컴포넌트)에서 관리한다.
+  const {
+    openModal: openArticleModal,
+    onClose: closeArticleModal,
+    initialData: articleData,
+  } = useArticleDetailModal();
+
   return (
     <>
       <button
@@ -60,9 +70,19 @@ export default function NotificationButton({
             aria-modal="true"
             aria-label="알림"
           >
-            <NotificationsPanel onClose={closePanel} />
+            <NotificationsPanel
+              onClose={closePanel}
+              onOpenArticle={openArticleModal}
+            />
           </div>
         </div>
+      )}
+
+      {articleData && (
+        <ArticleDetailModal
+          onClose={closeArticleModal}
+          articleId={articleData.id}
+        />
       )}
     </>
   );

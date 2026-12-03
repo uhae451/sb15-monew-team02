@@ -85,6 +85,35 @@ class UserActivityControllerTest {
     }
 
     @Test
+    @DisplayName("최근 작성한 댓글마다 클릭 시 이동할 기사의 articleId를 반환한다")
+    void find_commentsContainArticleId() throws Exception {
+        // given: 서로 다른 기사에 남긴 댓글 2개
+        UUID userId = UUID.randomUUID();
+        UUID firstArticleId = UUID.randomUUID();
+        UUID secondArticleId = UUID.randomUUID();
+        Instant now = Instant.now();
+        UserActivityDto dto = new UserActivityDto(
+                userId, "test@example.com", "테스터", now,
+                List.of(),
+                List.of(
+                        new ActivityCommentDto(UUID.randomUUID(), firstArticleId, "첫 번째 기사",
+                                userId, "테스터", "첫 댓글", 0L, now),
+                        new ActivityCommentDto(UUID.randomUUID(), secondArticleId, "두 번째 기사",
+                                userId, "테스터", "둘째 댓글", 0L, now)
+                ),
+                List.of(),
+                List.of()
+        );
+        given(userActivityService.findByUserId(userId)).willReturn(dto);
+
+        // when & then: 프론트는 comments[].articleId로 기사 상세로 이동하므로 댓글마다 정확한 값이 있어야 한다
+        mockMvc.perform(get("/api/user-activities/{userId}", userId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.comments[0].articleId").value(firstArticleId.toString()))
+                .andExpect(jsonPath("$.comments[1].articleId").value(secondArticleId.toString()));
+    }
+
+    @Test
     @DisplayName("존재하지 않는 사용자면 404 Not Found와 USR_003 코드를 반환한다")
     void find_userNotFound() throws Exception {
         // given: Service가 "사용자 없음" 예외를 던진다고 가정
