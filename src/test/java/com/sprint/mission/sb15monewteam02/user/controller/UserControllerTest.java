@@ -6,6 +6,7 @@ import com.sprint.mission.sb15monewteam02.common.exception.UserNotFoundException
 import com.sprint.mission.sb15monewteam02.user.dto.UserCreateRequest;
 import com.sprint.mission.sb15monewteam02.user.dto.UserDto;
 import com.sprint.mission.sb15monewteam02.common.exception.DuplicateEmailException;
+import com.sprint.mission.sb15monewteam02.common.exception.DuplicateNicknameException;
 import com.sprint.mission.sb15monewteam02.user.dto.UserLoginRequest;
 import com.sprint.mission.sb15monewteam02.user.dto.UserUpdateRequest;
 import com.sprint.mission.sb15monewteam02.user.service.UserService;
@@ -133,6 +134,28 @@ class UserControllerTest {
                         .content(body))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("USR_001"));
+    }
+
+    @Test
+    @DisplayName("이미 사용 중인 닉네임으로 가입하면 409 Conflict와 USR_004 코드를 반환한다")
+    void create_fail_duplicateNickname() throws Exception {
+        // given: Service가 닉네임 중복 예외를 던진다고 가정 (#61)
+        given(userService.create(any(UserCreateRequest.class)))
+                .willThrow(new DuplicateNicknameException());
+
+        String body = """
+                {
+                  "email": "test@example.com",
+                  "nickname": "테스터",
+                  "password": "password123"
+                }
+                """;
+
+        mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("USR_004"));
     }
 
     @ParameterizedTest(name = "[{index}] nickname = \"{0}\"")
@@ -263,6 +286,20 @@ class UserControllerTest {
                             """))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("USR_003"));
+    }
+
+    @Test
+    @DisplayName("다른 사용자가 쓰는 닉네임으로 수정하면 409 Conflict와 USR_004 코드를 반환한다")
+    void update_fail_duplicateNickname() throws Exception {
+        given(userService.update(any(), any())).willThrow(new DuplicateNicknameException());
+
+        mockMvc.perform(patch("/api/users/{userId}", UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            { "nickname": "새닉네임" }
+                            """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("USR_004"));
     }
 
     @Test

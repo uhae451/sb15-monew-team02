@@ -1,5 +1,6 @@
 package com.sprint.mission.sb15monewteam02.user.service;
 import com.sprint.mission.sb15monewteam02.common.exception.DuplicateEmailException;
+import com.sprint.mission.sb15monewteam02.common.exception.DuplicateNicknameException;
 import com.sprint.mission.sb15monewteam02.common.exception.InvalidCredentialsException;
 import com.sprint.mission.sb15monewteam02.common.exception.UserNotFoundException;
 import com.sprint.mission.sb15monewteam02.user.dto.UserCreateRequest;
@@ -30,6 +31,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 
@@ -113,6 +115,34 @@ class UserServiceTest {
             then(userRepository).should(never()).save(any());
             // 중복이면 비용이 큰 해시 계산도 하지 않는다
             then(passwordEncoder).should(never()).encode(any());
+        }
+
+        @Test
+        @DisplayName("이미 사용 중인 닉네임이면 DuplicateNicknameException이 발생하고 저장하지 않는다")
+        void fail_duplicateNickname() {
+            // given: 이메일은 새것이지만 닉네임은 다른 사용자가 쓰고 있다 (#61)
+            given(userRepository.existsByEmail("test@example.com")).willReturn(false);
+            given(userRepository.existsByNickname("테스터")).willReturn(true);
+
+            // when & then
+            assertThatThrownBy(() -> userService.create(request))
+                    .isInstanceOf(DuplicateNicknameException.class);
+
+            then(userRepository).should(never()).save(any());
+            // 중복이면 비용이 큰 해시 계산도 하지 않는다
+            then(passwordEncoder).should(never()).encode(any());
+        }
+
+        @Test
+        @DisplayName("이메일과 닉네임이 모두 중복이면 이메일 중복 예외가 먼저 발생한다")
+        void fail_duplicateEmailAndNickname_emailFirst() {
+            // given
+            given(userRepository.existsByEmail("test@example.com")).willReturn(true);
+
+            // when & then: 이메일 확인 → 닉네임 확인 순서 (#61)
+            assertThatThrownBy(() -> userService.create(request))
+                    .isInstanceOf(DuplicateEmailException.class);
+            then(userRepository).should(never()).existsByNickname(any());
         }
 
         @Test
@@ -245,6 +275,36 @@ class UserServiceTest {
             assertThatThrownBy(() -> userService.update(userId, request))
                     .isInstanceOf(UserNotFoundException.class);
             assertThat(user.getNickname()).isEqualTo("테스터");
+        }
+
+        @Test
+        @DisplayName("다른 사용자가 쓰는 닉네임으로 수정하면 DuplicateNicknameException이 발생하고 닉네임은 그대로다")
+        void fail_duplicateNickname() {
+            // given: "새닉네임"은 다른 사용자가 이미 쓰고 있다 (#61)
+            User user = new User("test@example.com", "테스터", "password123");
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+            given(userRepository.existsByNickname("새닉네임")).willReturn(true);
+
+            // when & then
+            assertThatThrownBy(() -> userService.update(userId, request))
+                    .isInstanceOf(DuplicateNicknameException.class);
+            assertThat(user.getNickname()).isEqualTo("테스터");   // 바뀌면 변경 감지로 저장돼 버린다
+        }
+
+        @Test
+        @DisplayName("자기 현재 닉네임으로 수정하면 중복이 아니라 그대로 성공한다")
+        void success_sameAsCurrentNickname() {
+            // given: 실제 DB라면 자기 행 때문에 existsByNickname("테스터")가 true다
+            // (구현이 자기 닉네임일 때 조회를 건너뛰면 이 stub은 쓰이지 않으므로 lenient)
+            User user = new User("test@example.com", "테스터", "password123");
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+            lenient().when(userRepository.existsByNickname("테스터")).thenReturn(true);
+
+            // when
+            UserDto result = userService.update(userId, new UserUpdateRequest("테스터"));
+
+            // then
+            assertThat(result.nickname()).isEqualTo("테스터");
         }
     }
 

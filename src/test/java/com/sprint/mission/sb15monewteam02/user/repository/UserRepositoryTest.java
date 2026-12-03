@@ -53,4 +53,38 @@ class UserRepositoryTest {
                 userRepository.saveAndFlush(new User("test@example.com", "테스터2", "password456")))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
+
+    @Test
+    @DisplayName("사용 중인 닉네임이면 existsByNickname은 true를 반환한다")
+    void existsByNickname_true() {
+        userRepository.save(new User("test@example.com", "테스터", "password123"));
+
+        assertThat(userRepository.existsByNickname("테스터")).isTrue();
+    }
+
+    @Test
+    @DisplayName("아무도 쓰지 않는 닉네임이면 existsByNickname은 false를 반환한다")
+    void existsByNickname_false() {
+        assertThat(userRepository.existsByNickname("없는닉네임")).isFalse();
+    }
+
+    @Test
+    @DisplayName("논리 삭제된 사용자의 닉네임도 existsByNickname은 true를 반환한다 (탈퇴자 닉네임 재사용 불가, #61)")
+    void existsByNickname_deletedUser_true() {
+        User user = new User("test@example.com", "테스터", "password123");
+        user.delete();
+        userRepository.saveAndFlush(user);
+
+        assertThat(userRepository.existsByNickname("테스터")).isTrue();
+    }
+
+    @Test
+    @DisplayName("같은 닉네임을 두 번 저장하면 DB 유니크 제약 때문에 예외가 발생한다")
+    void save_duplicateNickname_violatesUniqueConstraint() {
+        userRepository.saveAndFlush(new User("first@example.com", "테스터", "password123"));
+
+        assertThatThrownBy(() ->
+                userRepository.saveAndFlush(new User("second@example.com", "테스터", "password456")))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
 }
