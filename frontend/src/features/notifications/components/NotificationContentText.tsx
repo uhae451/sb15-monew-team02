@@ -23,6 +23,19 @@ export default function NotificationContentText({
     }
   }
 
+  if (item.resourceType === "comment") {
+    const msg = /^(.+?)님이 나의 댓글에 답글을 남겼습니다\.$/.exec(text);
+    if (msg) {
+      const nickname = msg[1];
+      return (
+        <p className={baseTextStyle}>
+          <span className={highlightTextStyle}>{nickname}</span>
+          님이 나의 댓글에 답글을 남겼습니다.
+        </p>
+      );
+    }
+  }
+
   if (item.resourceType === "interest") {
     const msg = /^(.+?)와 관련된 기사가 (\d+)건 등록되었습니다\.$/.exec(text);
     if (msg) {
