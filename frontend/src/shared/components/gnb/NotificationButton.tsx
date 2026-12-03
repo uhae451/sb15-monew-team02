@@ -6,6 +6,8 @@ import { useNotifications } from "@/features/notifications/hooks/useNotification
 import { useAuthInfo } from "@/features/auth/hooks/useAuthInfo";
 import type { UserId } from "@/types/ids";
 import { useClosePopup } from "@/shared/hooks/useClosePopup";
+import useArticleDetailModal from "@/shared/hooks/useArticleDetailModal";
+import ArticleDetailModal from "@/shared/components/modal/ArticleDetailModal";
 
 type NotificationButtonProps = {
   pageSize?: number; // 기본 50
@@ -19,14 +21,31 @@ export default function NotificationButton({
   const { userId } = useAuthInfo();
   const uid = userId! as UserId;
 
-  const { items } = useNotifications({ userId: uid, pageSize });
-  const hasUnread = useMemo(() => items.some((n) => !n.confirmed), [items]);
+  const { items, total, refresh } = useNotifications({ userId: uid, pageSize });
+  // 읽은 알림도 목록에 남으므로 안읽은 알림 수(total)로 판단한다.
+  const hasUnread = useMemo(
+    () => total > 0 || items.some((n) => !n.confirmed),
+    [items, total],
+  );
   const iconSrc = hasUnread ? unleadBellIconUrl : leadBellIconUrl;
   const ariaLabel = hasUnread ? "읽지 않은 알림 있음" : "읽지 않은 알림 없음";
 
   const [isOpen, setIsOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
-  useClosePopup(panelRef, () => setIsOpen(false), isOpen);
+  // 패널에서 읽음 처리한 결과가 종 아이콘에도 반영되도록 닫을 때 다시 조회한다.
+  const closePanel = () => {
+    setIsOpen(false);
+    void refresh();
+  };
+  useClosePopup(panelRef, closePanel, isOpen);
+
+  // 댓글 좋아요 알림을 누르면 패널은 닫고 기사 상세 팝업을 띄운다.
+  // 패널이 닫혀도 팝업이 유지되도록 패널 밖(버튼 컴포넌트)에서 관리한다.
+  const {
+    openModal: openArticleModal,
+    onClose: closeArticleModal,
+    initialData: articleData,
+  } = useArticleDetailModal();
 
   return (
     <>
@@ -51,9 +70,19 @@ export default function NotificationButton({
             aria-modal="true"
             aria-label="알림"
           >
-            <NotificationsPanel onClose={() => setIsOpen(false)} />
+            <NotificationsPanel
+              onClose={closePanel}
+              onOpenArticle={openArticleModal}
+            />
           </div>
         </div>
+      )}
+
+      {articleData && (
+        <ArticleDetailModal
+          onClose={closeArticleModal}
+          articleId={articleData.id}
+        />
       )}
     </>
   );

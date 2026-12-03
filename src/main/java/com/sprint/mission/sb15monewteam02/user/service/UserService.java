@@ -12,26 +12,38 @@ import com.sprint.mission.sb15monewteam02.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.Optional;
 import java.util.UUID;
-
+import com.sprint.mission.sb15monewteam02.user.event.UserHardDeletedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import static com.sprint.mission.sb15monewteam02.common.exception.ErrorCode.DUPLICATE_EMAIL;
-
+import org.springframework.security.crypto.password.PasswordEncoder;
+import jakarta.annotation.PostConstruct;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class UserService {
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
+    private final PasswordEncoder passwordEncoder;
+    // 없는 이메일·삭제된 사용자 경로에서도 BCrypt 비교를 1번 실행하기 위한 해시 (#54)
+    private String dummyHash;
     //사용자 회원 가입 서비스 구현
+    @PostConstruct
+    void initDummyHash() {
+        dummyHash = passwordEncoder.encode("dummy-password-for-timing");
+    }
+
     @Transactional
     public UserDto create(UserCreateRequest request){
         // 이미 있는 이메일일 때 예외처리
         if (userRepository.existsByEmail(request.email())){
             throw new DuplicateEmailException();
         }
+        // create(): 저장 전에 암호화
+        String encodedPassword = passwordEncoder.encode(request.password());
         //객체 생성 및 저장.
-        User user = new User(request.email(), request.nickname(), request.password());
+        User user = new User(request.email(), request.nickname(), encodedPassword);
         User saved = userRepository.save(user);
         return UserDto.from(saved);
     }
@@ -39,20 +51,14 @@ public class UserService {
     public UserDto login(UserLoginRequest request) {
         // 객체 조회
         Optional<User> found = userRepository.findByEmail(request.email());
-        // 이메일 없으면 예외처리
-        if (found.isEmpty()) {
+        // 없는 이메일이면 더미 해시와 비교해 가입된 이메일과 응답 시간을 맞춘다 (#54)
+        String hash = found.map(User::getPassword).orElse(dummyHash);
+        boolean matches = passwordEncoder.matches(request.password(), hash);
+        // 비교를 끝낸 뒤 판정: 없는 이메일·삭제된 사용자·비밀번호 불일치 모두 같은 예외
+        if (found.isEmpty() || found.get().isDeleted() || !matches) {
             throw new InvalidCredentialsException();
         }
-        User user = found.get();
-        // 삭제된 사용자가 있으면 예외처리
-        if (user.isDeleted()) {
-            throw new InvalidCredentialsException();
-        }
-        // 비밀번호가 같지 않을시 예외처리
-        if (!user.getPassword().equals(request.password())) {
-            throw new InvalidCredentialsException();
-        }
-        return UserDto.from(user);
+        return UserDto.from(found.get());
     }
     // 사용자 정보(닉네임) 수정
     @Transactional
@@ -73,6 +79,7 @@ public class UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(UserNotFoundException::new);
         userRepository.delete(user);
+        eventPublisher.publishEvent(new UserHardDeletedEvent(userId));
     }
     // 논리 삭제되지 않은 사용자 조회
     private User findActiveUser(UUID userId) {

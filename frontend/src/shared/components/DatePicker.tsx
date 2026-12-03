@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import {
   format,
   startOfMonth,
@@ -13,6 +13,9 @@ import {
   isToday,
 } from "date-fns";
 
+// 6주가 표시되는 달 기준 달력 높이
+const CALENDAR_HEIGHT = 370;
+
 interface DatePickerProps {
   value?: string;
   placeholder?: string;
@@ -20,6 +23,8 @@ interface DatePickerProps {
   className?: string;
   inputSize?: "sm" | "md";
   label?: string;
+  // true면 달력을 화면 기준(fixed)으로 띄움. 모달처럼 overflow로 잘리는 영역 안에서 사용
+  fixedPopover?: boolean;
 }
 
 export default function DatePicker({
@@ -29,10 +34,13 @@ export default function DatePicker({
   className = "",
   inputSize = "md",
   label,
+  fixedPopover = false,
 }: DatePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [popoverStyle, setPopoverStyle] = useState<CSSProperties>();
   const inputId = useId();
 
   const selectedDate = value ? new Date(value.replace(/\./g, "-")) : undefined;
@@ -60,6 +68,27 @@ export default function DatePicker({
     const formattedDate = format(date, "yyyy.MM.dd");
     onChange?.(formattedDate);
     setIsOpen(false);
+  };
+
+  // fixedPopover일 때 입력창 위치를 기준으로 달력 위치 계산 (아래 공간이 부족하면 위로)
+  const calcPopoverStyle = (): CSSProperties | undefined => {
+    if (!fixedPopover || !triggerRef.current) return undefined;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const gap = 8;
+    const fitsBelow =
+      rect.bottom + gap + CALENDAR_HEIGHT <= window.innerHeight;
+    return {
+      position: "fixed",
+      left: rect.left,
+      top: fitsBelow
+        ? rect.bottom + gap
+        : Math.max(gap, rect.top - gap - CALENDAR_HEIGHT),
+    };
+  };
+
+  const handleToggle = () => {
+    if (!isOpen) setPopoverStyle(calcPopoverStyle());
+    setIsOpen(!isOpen);
   };
 
   const handlePrevMonth = () => {
@@ -128,7 +157,8 @@ export default function DatePicker({
       <button
         type="button"
         id={inputId}
-        onClick={() => setIsOpen(!isOpen)}
+        ref={triggerRef}
+        onClick={handleToggle}
         className={`w-full border rounded-lg mt-1.5 bg-white ${sizeClasses[inputSize]} border-gray-200 focus:border-cyan-500 outline-none text-left flex items-center gap-2`}
       >
         <span
@@ -142,7 +172,10 @@ export default function DatePicker({
       </button>
 
       {isOpen && (
-        <div className="absolute z-50 mt-2 bg-white border border-gray-200 rounded-lg shadow-lg p-4 w-[280px]">
+        <div
+          className={`${fixedPopover ? "" : "absolute mt-2"} z-50 bg-white border border-gray-200 rounded-lg shadow-lg p-4 w-[280px]`}
+          style={popoverStyle}
+        >
           <div className="flex items-center justify-between mb-4">
             <button
               type="button"

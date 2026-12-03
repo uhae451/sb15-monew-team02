@@ -30,31 +30,47 @@ class NotificationRepositoryTest {
   private final UUID otherUserId = UUID.randomUUID();
 
   @Test
-  void 미확인_알림만_최신순으로_limit개만큼_조회한다() {
+  void 읽은_알림과_안읽은_알림을_모두_최신순으로_limit개만큼_조회한다() {
     Notification oldest = save(userId, BASE_TIME);
     Notification middle = save(userId, BASE_TIME.plusSeconds(10));
-    Notification newest = save(userId, BASE_TIME.plusSeconds(20));
-    saveConfirmed(userId, BASE_TIME.plusSeconds(30), BASE_TIME.plusSeconds(40));
+    Notification confirmed = saveConfirmed(userId, BASE_TIME.plusSeconds(20), BASE_TIME.plusSeconds(25));
+    Notification newest = save(userId, BASE_TIME.plusSeconds(30));
     save(otherUserId, BASE_TIME.plusSeconds(50));
     flushAndClear();
 
-    List<Notification> all = notificationRepository.findUnconfirmed(userId, Limit.of(10));
-    List<Notification> firstTwo = notificationRepository.findUnconfirmed(userId, Limit.of(2));
+    List<Notification> all = notificationRepository.findAllByUser(userId, Limit.of(10));
+    List<Notification> firstTwo = notificationRepository.findAllByUser(userId, Limit.of(2));
 
     assertThat(all).extracting(Notification::getId)
-        .containsExactly(newest.getId(), middle.getId(), oldest.getId());
+        .containsExactly(newest.getId(), confirmed.getId(), middle.getId(), oldest.getId());
+    assertThat(all).extracting(Notification::isConfirmed)
+        .containsExactly(false, true, false, false);
     assertThat(firstTwo).extracting(Notification::getId)
-        .containsExactly(newest.getId(), middle.getId());
+        .containsExactly(newest.getId(), confirmed.getId());
+  }
+
+  @Test
+  void 전체_확인한_뒤에도_알림이_목록에_남는다() {
+    Notification first = save(userId, BASE_TIME);
+    Notification second = save(userId, BASE_TIME.plusSeconds(10));
+    flushAndClear();
+
+    notificationRepository.confirmAllByUserId(userId, BASE_TIME.plusSeconds(20));
+
+    List<Notification> result = notificationRepository.findAllByUser(userId, Limit.of(10));
+    assertThat(result).extracting(Notification::getId)
+        .containsExactly(second.getId(), first.getId());
+    assertThat(result).allMatch(Notification::isConfirmed);
   }
 
   @Test
   void 커서로_받은_생성_시각보다_이전_알림만_조회한다() {
     Notification oldest = save(userId, BASE_TIME);
-    Notification middle = save(userId, BASE_TIME.plusSeconds(10));
+    Notification middle = saveConfirmed(userId, BASE_TIME.plusSeconds(10), BASE_TIME.plusSeconds(15));
     save(userId, BASE_TIME.plusSeconds(20));
     flushAndClear();
 
-    List<Notification> result = notificationRepository.findUnconfirmedBefore(
+    List<Notification> result = notificationRepository.findAllByUserBefore(
         userId, BASE_TIME.plusSeconds(20), Limit.of(10));
 
     assertThat(result).extracting(Notification::getId)
@@ -62,16 +78,17 @@ class NotificationRepositoryTest {
   }
 
   @Test
-  void 커서_조회에서도_확인한_알림과_다른_사용자_알림은_제외된다() {
+  void 커서_조회에서_다른_사용자_알림은_제외된다() {
     Notification mine = save(userId, BASE_TIME);
-    saveConfirmed(userId, BASE_TIME.plusSeconds(5), BASE_TIME.plusSeconds(6));
+    Notification mineConfirmed = saveConfirmed(userId, BASE_TIME.plusSeconds(5), BASE_TIME.plusSeconds(6));
     save(otherUserId, BASE_TIME.plusSeconds(7));
     flushAndClear();
 
-    List<Notification> result = notificationRepository.findUnconfirmedBefore(
+    List<Notification> result = notificationRepository.findAllByUserBefore(
         userId, BASE_TIME.plusSeconds(100), Limit.of(10));
 
-    assertThat(result).extracting(Notification::getId).containsExactly(mine.getId());
+    assertThat(result).extracting(Notification::getId)
+        .containsExactly(mineConfirmed.getId(), mine.getId());
   }
 
   @Test
@@ -138,7 +155,7 @@ class NotificationRepositoryTest {
   @Test
   void 저장한_생성_시각이_그대로_다시_조회된다() {
     Notification saved = notificationRepository.saveAndFlush(
-        Notification.forCommentLike(userId, UUID.randomUUID(), "홍길동"));
+        Notification.forCommentLike(userId, UUID.randomUUID(), UUID.randomUUID(), "홍길동"));
     Instant createdAt = saved.getCreatedAt();
     entityManager.clear();
 
@@ -150,7 +167,7 @@ class NotificationRepositoryTest {
   }
 
   private Notification save(UUID ownerId, Instant createdAt) {
-    Notification notification = Notification.forCommentLike(ownerId, UUID.randomUUID(), "홍길동");
+    Notification notification = Notification.forCommentLike(ownerId, UUID.randomUUID(), UUID.randomUUID(), "홍길동");
     ReflectionTestUtils.setField(notification, "createdAt", createdAt);
     return notificationRepository.save(notification);
   }

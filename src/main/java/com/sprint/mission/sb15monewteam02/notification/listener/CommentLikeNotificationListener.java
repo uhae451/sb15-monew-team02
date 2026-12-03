@@ -34,7 +34,8 @@ public class CommentLikeNotificationListener {
         return;
       }
       notificationService.createCommentLikeNotification(
-          event.commentId(), event.commentUserId(), event.likedBy(), liker.get().getNickname());
+          event.commentId(), event.articleId(), event.commentUserId(), event.likedBy(),
+          liker.get().getNickname());
     } catch (RuntimeException e) {
       log.error("좋아요 알림 생성 실패: commentId={}, likedBy={}", event.commentId(), event.likedBy(), e);
     }

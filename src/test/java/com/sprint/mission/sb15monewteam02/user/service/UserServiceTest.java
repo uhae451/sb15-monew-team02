@@ -1,4 +1,4 @@
-package com.sprint.mission.sb15monewteam02;
+package com.sprint.mission.sb15monewteam02.user.service;
 import com.sprint.mission.sb15monewteam02.common.exception.DuplicateEmailException;
 import com.sprint.mission.sb15monewteam02.common.exception.InvalidCredentialsException;
 import com.sprint.mission.sb15monewteam02.common.exception.UserNotFoundException;
@@ -7,6 +7,7 @@ import com.sprint.mission.sb15monewteam02.user.dto.UserDto;
 import com.sprint.mission.sb15monewteam02.user.dto.UserLoginRequest;
 import com.sprint.mission.sb15monewteam02.user.dto.UserUpdateRequest;
 import com.sprint.mission.sb15monewteam02.user.entity.User;
+import com.sprint.mission.sb15monewteam02.user.event.UserHardDeletedEvent;
 import com.sprint.mission.sb15monewteam02.user.repository.UserRepository;
 import com.sprint.mission.sb15monewteam02.user.service.UserService;
 import org.junit.jupiter.api.DisplayName;
@@ -17,6 +18,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -24,9 +27,11 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 
 /**
  * UserService 단위 테스트
@@ -37,6 +42,12 @@ class UserServiceTest {
 
     @Mock
     private UserRepository userRepository;   // 가짜 Repository (DB에 접근하지 않음)
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;   // 가짜 이벤트 발행기 (물리 삭제 이벤트 발행 여부 검증용)
+
+    @Mock
+    private PasswordEncoder passwordEncoder;   // 가짜 암호화기 (실제 BCrypt 동작은 PasswordEncoderConfigTest에서 검증)
 
     @InjectMocks
     private UserService userService;         // 위 가짜 Repository를 주입받은 진짜 Service
@@ -53,6 +64,7 @@ class UserServiceTest {
         void success() {
             // given: 중복 이메일이 없고, save는 받은 객체를 그대로 돌려준다고 가정
             given(userRepository.existsByEmail("test@example.com")).willReturn(false);
+            given(passwordEncoder.encode("password123")).willReturn("encoded-password");
             given(userRepository.save(any(User.class)))
                     .willAnswer(invocation -> invocation.getArgument(0));
 
@@ -70,6 +82,7 @@ class UserServiceTest {
         void savedUserHasRequestValues() {
             // given
             given(userRepository.existsByEmail(any())).willReturn(false);
+            given(passwordEncoder.encode("password123")).willReturn("encoded-password");
             given(userRepository.save(any(User.class)))
                     .willAnswer(invocation -> invocation.getArgument(0));
 
@@ -98,6 +111,28 @@ class UserServiceTest {
                     .isInstanceOf(DuplicateEmailException.class);
 
             then(userRepository).should(never()).save(any());
+            // 중복이면 비용이 큰 해시 계산도 하지 않는다
+            then(passwordEncoder).should(never()).encode(any());
+        }
+
+        @Test
+        @DisplayName("비밀번호는 평문이 아니라 암호화된 값으로 저장된다")
+        void savesEncodedPassword() {
+            // given: 암호화기가 평문을 "encoded-password"로 바꿔 준다고 가정
+            given(userRepository.existsByEmail(any())).willReturn(false);
+            given(passwordEncoder.encode("password123")).willReturn("encoded-password");
+            given(userRepository.save(any(User.class)))
+                    .willAnswer(invocation -> invocation.getArgument(0));
+
+            // when
+            userService.create(request);
+
+            // then: save()에 넘어간 User의 비밀번호가 평문이 아니라 암호화된 값이어야 한다
+            ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+            then(userRepository).should().save(captor.capture());
+            assertThat(captor.getValue().getPassword())
+                    .isEqualTo("encoded-password")
+                    .isNotEqualTo("password123");
         }
     }
     @Nested
@@ -108,42 +143,64 @@ class UserServiceTest {
         @Test
         @DisplayName(("이메일과 비밀번호가 맞으면 UserDto를 반환한다"))
         void success(){
-            User user = new User("test@example.com", "test", "password123");
-            // given
+            // DB에는 암호화된 비밀번호가 저장돼 있다
+            User user = new User("test@example.com", "test", "encoded-password");
+            // given: 입력한 평문과 저장된 암호문이 일치한다고 가정
             given(userRepository.findByEmail("test@example.com")).willReturn(Optional.of(user));
+            given(passwordEncoder.matches("password123", "encoded-password")).willReturn(true);
             // when
             UserDto result = userService.login(request);
             // then
             assertThat(result.email()).isEqualTo("test@example.com");
         }
         @Test
-        @DisplayName("존재하지 않는 이메일이면 InvalidCredentialsException이 발생한다")
+        @DisplayName("존재하지 않는 이메일이어도 비밀번호 비교를 1번 실행하고 InvalidCredentialsException이 발생한다")
         void fail_emailNotFound() {
             // given
             given(userRepository.findByEmail(any())).willReturn(Optional.empty());
             // when then
             assertThatThrownBy(() -> userService.login(request))
                     .isInstanceOf(InvalidCredentialsException.class);
+            // 비교를 건너뛰면 이 경로만 빨라져서 응답 시간으로 가입 여부가 드러난다 (#54)
+            // 어떤 해시와 비교하는지(더미 해시)는 구현에 맡긴다
+            then(passwordEncoder).should(times(1)).matches(eq("password123"), any());
         }
 
         @Test
         @DisplayName("비밀번호가 틀리면 InvalidCredentialsException이 발생한다")
         void fail_wrongPassword() {
-            User user = new User("test@example.com", "테스터", "different-pw");
+            User user = new User("test@example.com", "테스터", "encoded-password");
+            // given: 입력한 평문과 저장된 암호문이 일치하지 않는다고 가정
+            given(userRepository.findByEmail(any())).willReturn(Optional.of(user));
+            given(passwordEncoder.matches("password123", "encoded-password")).willReturn(false);
+            // when then
+            assertThatThrownBy(() -> userService.login(request))
+                    .isInstanceOf(InvalidCredentialsException.class);
+            then(passwordEncoder).should(times(1)).matches(eq("password123"), any());
+        }
+        @Test
+        @DisplayName("논리 삭제된 사용자여도 비밀번호 비교를 1번 실행하고 InvalidCredentialsException이 발생한다")
+        void fail_deletedUser() {
+            User user = new User("test@example.com", "테스터", "encoded-password");
+            user.delete();
             // given
             given(userRepository.findByEmail(any())).willReturn(Optional.of(user));
             // when then
             assertThatThrownBy(() -> userService.login(request))
                     .isInstanceOf(InvalidCredentialsException.class);
+            // 삭제된 사용자도 가입된 이메일과 같은 시간이 걸려야 한다 (#54)
+            then(passwordEncoder).should(times(1)).matches(eq("password123"), any());
         }
+
         @Test
-        @DisplayName("논리 삭제된 사용자는 로그인할 수 없다")
-        void fail_deletedUser() {
-            User user = new User("test@example.com", "테스터", "password123");
+        @DisplayName("논리 삭제된 사용자는 비밀번호가 맞아도 로그인할 수 없다")
+        void fail_deletedUser_evenIfPasswordMatches() {
+            User user = new User("test@example.com", "테스터", "encoded-password");
             user.delete();
-            // given
+            // given: 비교 결과가 true여도 (실제 해시든 더미 해시든)
             given(userRepository.findByEmail(any())).willReturn(Optional.of(user));
-            // when then
+            given(passwordEncoder.matches(any(), any())).willReturn(true);
+            // when then: 비교를 추가하면서 삭제 확인이 비교 결과에 묻히지 않아야 한다
             assertThatThrownBy(() -> userService.login(request))
                     .isInstanceOf(InvalidCredentialsException.class);
         }
@@ -246,6 +303,23 @@ class UserServiceTest {
         }
 
         @Test
+        @DisplayName("삭제하면 UserHardDeletedEvent를 발행한다 (MongoDB 활동 내역 삭제용)")
+        void publishesHardDeletedEvent() {
+            // given
+            User user = new User("test@example.com", "테스터", "password123");
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            // when
+            userService.hardDelete(userId);
+
+            // then: publishEvent에 넘어간 이벤트를 붙잡아서, 삭제한 사용자의 id가 담겼는지 확인
+            // → 실제 MongoDB 삭제는 활동 내역 리스너가 PostgreSQL 커밋 후에 처리한다
+            ArgumentCaptor<UserHardDeletedEvent> captor = ArgumentCaptor.forClass(UserHardDeletedEvent.class);
+            then(eventPublisher).should().publishEvent(captor.capture());
+            assertThat(captor.getValue().userId()).isEqualTo(userId);
+        }
+
+        @Test
         @DisplayName("논리 삭제된 사용자도 물리 삭제할 수 있다")
         void success_deletedUser() {
             User user = new User("test@example.com", "테스터", "password123");
@@ -265,6 +339,8 @@ class UserServiceTest {
             assertThatThrownBy(() -> userService.hardDelete(userId))
                     .isInstanceOf(UserNotFoundException.class);
             then(userRepository).should(never()).delete(any());
+            // 삭제하지 않았으므로 이벤트도 발행하지 않는다
+            then(eventPublisher).should(never()).publishEvent(any());
         }
     }
 }

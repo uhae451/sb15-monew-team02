@@ -1,6 +1,9 @@
 import NotificationsCardList from "@/features/notifications/components/NotificationsCardList";
 import EmptyState from "@/shared/components/EmptyState";
 import { useNotifications } from "@/features/notifications/hooks/useNotifications";
+import { useNotificationNavigation } from "@/features/notifications/hooks/useNotificationNavigation";
+import type { NotificationsItem } from "@/api/notifications/types";
+import type { ArticleListItem } from "@/api/articles/types";
 import { useAuthInfo } from "@/features/auth/hooks/useAuthInfo";
 import closeIconUrl from "@/assets/icons/close-primary-24.svg";
 import Skeleton from "@/shared/components/Skeleton";
@@ -9,11 +12,13 @@ import { useEffect, useRef } from "react";
 type NotificationsPanelProps = {
   onClose?: () => void;
   pageSize?: number;
+  onOpenArticle: (article: ArticleListItem) => void;
 };
 
 export default function NotificationsPanel({
   onClose,
   pageSize = 20,
+  onOpenArticle,
 }: NotificationsPanelProps) {
   const { userId } = useAuthInfo();
 
@@ -30,6 +35,20 @@ export default function NotificationsPanel({
     userId,
     pageSize,
   });
+
+  const openNotification = useNotificationNavigation({
+    userId,
+    onNavigated: onClose,
+    onOpenArticle,
+  });
+
+  // 알림을 누르면 읽음 처리하고 관련 화면으로 이동한다.
+  const handleOpen = (item: NotificationsItem) => {
+    if (!item.confirmed) {
+      void confirmOne(item.id);
+    }
+    void openNotification(item);
+  };
 
   const observerRef = useRef<IntersectionObserver>(null);
   const lastItemRef = useRef<HTMLLIElement>(null);
@@ -84,11 +103,13 @@ export default function NotificationsPanel({
 
         {/* Summary */}
         <div className="flex items-baseline justify-between w-full px-2 mb-2.5">
-          <span className="text-16-m text-gray-600">총 {total}건</span>
+          <span className="text-16-m text-gray-600">
+            읽지 않은 알림 {total}건
+          </span>
           <button
             className="text-16-sb text-cyan-500 disabled:text-gray-400"
             onClick={() => void confirmAll()}
-            disabled={items.length === 0}
+            disabled={total === 0}
           >
             모두 확인
           </button>
@@ -104,6 +125,7 @@ export default function NotificationsPanel({
               <NotificationsCardList
                 items={items}
                 onConfirm={(id) => void confirmOne(id)}
+                onOpen={handleOpen}
                 lastItemRef={lastItemRef}
               />
               {loading && <Skeleton height="80px" />}

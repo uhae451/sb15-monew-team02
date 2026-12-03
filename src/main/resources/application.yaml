@@ -1,16 +1,25 @@
 spring:
   application:
     name: sb15-monew-team02
+
   datasource:
     url: ${SPRING_DATASOURCE_URL}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
+
   jpa:
     hibernate:
-      ddl-auto: create
+      ddl-auto: update
     properties:
       hibernate:
         format_sql: true
+
+  # MongoDB UUID 설정
+  mongodb:
+    uri: ${MONGODB_URI}
+    representation:
+      uuid: standard
+
   # Spring Batch 설정
   batch:
     job:
@@ -19,7 +28,13 @@ spring:
       initialize-schema: always
       schema: classpath:db/batch/schema-postgresql.sql
       continue-on-error: false
+
 management:
+  # 데이터베이스 헬스체크 설정
+  health:
+    mongodb:
+      enabled: true
+
   # Actuator 모니터링 설정
   endpoints:
     web:
@@ -28,6 +43,15 @@ management:
 
 # 뉴스 수집 Scheduler 설정
 monew:
+  backup:
+    storage: local
+    scheduler:
+      enabled: true
+      cron: "0 30 * * * *"
+
+    local:
+      path: ./backups/articles
+
   news:
     scheduler:
-      enabled: false
+      enabled: true
