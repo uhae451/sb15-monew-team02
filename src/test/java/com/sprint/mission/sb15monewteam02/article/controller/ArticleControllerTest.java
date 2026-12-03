@@ -383,11 +383,12 @@ class ArticleControllerTest {
     LocalDate date = LocalDate.of(2026, 11, 30);
 
     // given
-    when(articleRestoreService.restore(date, date))
+    when(articleRestoreService.restore(date, date, userId))
         .thenReturn(List.of(articleId));
 
     // when & then
     mockMvc.perform(get("/api/articles/restore")
+            .header(userHeader, userId.toString())
             .param("from", "2026-11-30")
             .param("to", "2026-11-30"))
         .andExpect(status().isOk())
@@ -395,7 +396,7 @@ class ArticleControllerTest {
         .andExpect(jsonPath("$.restoredArticleIds[0]")
             .value(articleId.toString()));
 
-    verify(articleRestoreService).restore(date, date);
+    verify(articleRestoreService).restore(date, date, userId);
   }
 
   // 17. 복구 대상 기사 없음
@@ -405,17 +406,18 @@ class ArticleControllerTest {
     LocalDate date = LocalDate.of(2026, 11, 30);
 
     // given
-    when(articleRestoreService.restore(date, date))
+    when(articleRestoreService.restore(date, date, userId))
         .thenReturn(List.of());
 
     // when & then
     mockMvc.perform(get("/api/articles/restore")
+            .header(userHeader, userId.toString())
             .param("from", "2026-11-30")
             .param("to", "2026-11-30"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.restoredArticleCount").value(0))
         .andExpect(jsonPath("$.restoredArticleIds.length()").value(0));
 
-    verify(articleRestoreService).restore(date, date);
+    verify(articleRestoreService).restore(date, date, userId);
   }
 }

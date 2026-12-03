@@ -491,7 +491,7 @@ export default function ArticlesPage() {
         to: `${data.to.replace(/\./g, "-")}T23:59:59`,
       };
 
-      const result = await restoreArticles(formattedData);
+      const result = await restoreArticles(formattedData, userId);
 
       await fetchInitialData();
 

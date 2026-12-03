@@ -8,6 +8,7 @@ import com.sprint.mission.sb15monewteam02.article.backup.storage.ArticleBackupSt
 import com.sprint.mission.sb15monewteam02.article.entity.Article;
 import com.sprint.mission.sb15monewteam02.article.repository.ArticleRepository;
 import com.sprint.mission.sb15monewteam02.interest.repository.InterestRepository;
+import com.sprint.mission.sb15monewteam02.interest.repository.SubscriptionRepository;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -34,6 +35,12 @@ class ArticleRestoreServiceTest {
   @InjectMocks
   ArticleRestoreService articleRestoreService;
 
+  @Mock
+  SubscriptionRepository subscriptionRepository;
+
+  private final UUID userId = UUID.randomUUID();
+  private final UUID interestId = UUID.randomUUID();
+
   private final LocalDate date = LocalDate.of(2026, 11, 30);
 
   private ArticleBackupDto createBackup() {
@@ -43,7 +50,7 @@ class ArticleRestoreServiceTest {
         "테스트 기사",
         Instant.parse("2026-11-30T01:00:00Z"),
         "테스트 기사 내용",
-        Set.of()
+        Set.of(interestId)
     );
   }
 
@@ -64,8 +71,11 @@ class ArticleRestoreServiceTest {
     when(articleRepository.save(any(Article.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
+    when(subscriptionRepository.findAllSubscribedInterestIds(userId))
+        .thenReturn(Set.of(interestId));
+
     List<UUID> result =
-        articleRestoreService.restore(date, date);
+        articleRestoreService.restore(date, date, userId);
 
     assertThat(result).hasSize(1);
 
@@ -86,8 +96,11 @@ class ArticleRestoreServiceTest {
     when(articleRepository.existsBySourceUrl(backup.sourceUrl()))
         .thenReturn(true);
 
+    when(subscriptionRepository.findAllSubscribedInterestIds(userId))
+        .thenReturn(Set.of(interestId));
+
     List<UUID> result =
-        articleRestoreService.restore(date, date);
+        articleRestoreService.restore(date, date, userId);
 
     assertThat(result).isEmpty();
 
@@ -101,8 +114,11 @@ class ArticleRestoreServiceTest {
 
     when(storage.exists(date)).thenReturn(false);
 
+    when(subscriptionRepository.findAllSubscribedInterestIds(userId))
+        .thenReturn(Set.of(interestId));
+
     List<UUID> result =
-        articleRestoreService.restore(date, date);
+        articleRestoreService.restore(date, date, userId);
 
     assertThat(result).isEmpty();
 
@@ -117,8 +133,8 @@ class ArticleRestoreServiceTest {
     assertThatThrownBy(() ->
         articleRestoreService.restore(
             date.plusDays(1),
-            date
-        )
+            date,
+            userId)
     ).isInstanceOf(IllegalArgumentException.class);
 
     verifyNoInteractions(storage);
@@ -129,12 +145,52 @@ class ArticleRestoreServiceTest {
   @Test
   void 요청한_날짜_범위의_백업_파일을_확인한다() {
 
+    when(subscriptionRepository.findAllSubscribedInterestIds(userId))
+        .thenReturn(Set.of(interestId));
+
     LocalDate from = date.minusDays(2);
 
-    articleRestoreService.restore(from, date);
+    articleRestoreService.restore(from, date, userId);
 
     verify(storage).exists(date.minusDays(2));
     verify(storage).exists(date.minusDays(1));
     verify(storage).exists(date);
+  }
+
+  // 6. 구독하지 않은 기사 복구 방지
+  @Test
+  void 구독하지_않은_기사는_복구하지_않는다() {
+
+    ArticleBackupDto backup = createBackup();
+
+    when(subscriptionRepository.findAllSubscribedInterestIds(userId))
+        .thenReturn(Set.of(UUID.randomUUID()));
+
+    when(storage.exists(date)).thenReturn(true);
+
+    when(storage.load(date)).thenReturn(List.of(backup));
+
+    List<UUID> result =
+        articleRestoreService.restore(date, date, userId);
+
+    assertThat(result).isEmpty();
+
+    verifyNoInteractions(articleRepository);
+  }
+
+  // 7. 구독한 관심사가 없는 사용자
+  @Test
+  void 구독한_관심사가_없으면_복구하지_않는다() {
+
+    when(subscriptionRepository.findAllSubscribedInterestIds(userId))
+        .thenReturn(Set.of());
+
+    List<UUID> result =
+        articleRestoreService.restore(date, date, userId);
+
+    assertThat(result).isEmpty();
+
+    verifyNoInteractions(storage);
+    verifyNoInteractions(articleRepository);
   }
 }
