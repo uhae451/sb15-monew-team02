@@ -5,7 +5,7 @@ import MyPageTabs from "@/features/mypage/components/MyPageTabs";
 import BookmarkFolderPanel from "@/features/mypage/components/BookmarkFolderPanel";
 import SavedArticleList from "@/features/mypage/components/SavedArticleList";
 import ArticleMemoList from "@/features/mypage/components/ArticleMemoList";
-import EmptyState from "@/shared/components/EmptyState";
+import MyInterestList from "@/features/mypage/components/MyInterestList";
 
 export default function MyPage() {
   const [sp] = useSearchParams();
@@ -55,9 +55,7 @@ export default function MyPage() {
 
             {/* 내가 만든 관심사 */}
             {tab === "interests" && (
-                <EmptyState
-                    message="아직 생성한 관심사가 없습니다."
-                />
+                <MyInterestList />
             )}
 
             {/* 메모 모아보기 */}
