@@ -64,7 +64,6 @@ services:
       mongo:
         condition: service_healthy
 
-
 volumes:
   monew_db_data:
   monew_mongo_data:
