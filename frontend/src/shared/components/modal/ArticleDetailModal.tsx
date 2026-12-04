@@ -25,6 +25,9 @@ import useConfirmModal from "@/shared/hooks/useConfirmModal";
 import ConfirmModal from "@/shared/components/modal/ConfirmModal";
 import { addArticleView, getArticle } from "@/api/articles";
 import useSavedArticles from "@/features/mypage/hooks/useSavedArticles";
+import { authSession } from "@/features/auth/utils/authSession";
+import { AUTH_CHANGE } from "@/shared/constants/events";
+import { normalizeError } from "@/shared/lib/normalizeError";
 
 interface ArticleDetailModalProps {
   articleId: ArticleId;
@@ -45,6 +48,9 @@ export default function ArticleDetailModal({
                                              onClose,
                                            }: ArticleDetailModalProps) {
   const [article, setArticle] = useState<ArticleListItem | null>(null);
+  const [loadedUserId, setLoadedUserId] = useState<UserId>(null);
+  const [articleError, setArticleError] = useState<string | null>(null);
+  const [detailReload, setDetailReload] = useState(0);
   const commentItems = ["등록순", "좋아요순"];
 
   const limit = 5;
@@ -78,10 +84,16 @@ export default function ArticleDetailModal({
     getArticleMemo,
     updateArticleMemo,
     deleteArticleMemo,
+    savedArticles,
+    isLoading: isBookmarkLoading,
+    isPending: isBookmarkPending,
+    error: bookmarkError,
+    reload: reloadBookmarks,
   } = useSavedArticles(userId);
 
   const isSaved = isArticleSaved(articleId);
   const memo = getArticleMemo(articleId);
+  const isUnavailable = savedArticles.find((saved) => saved.id === articleId)?.available === false;
 
   const [memoEditor, setMemoEditor] =
       useState<MemoEditor | null>(null);
@@ -97,16 +109,54 @@ export default function ArticleDetailModal({
 
   // 기존 기사 조회
   useEffect(() => {
-    if (articleId) {
-      getArticle(articleId, userId).then((res) => {
-        setArticle(res);
+    let active = true;
+    setArticle(null);
+    setArticleError(null);
 
-        if (!res.viewedByMe) {
-          addArticleView(articleId, userId);
-        }
-      });
+    if (!userId || isUnavailable) {
+      setArticleError(isUnavailable
+          ? "열람할 수 없는 기사입니다. 기존 메모는 마이페이지 메모 목록에서 관리할 수 있습니다."
+          : "로그인 후 기사를 확인해 주세요.");
+      return;
     }
-  }, [articleId, userId]);
+
+    const handleAuthChange = () => {
+      if (authSession.read()?.id === userId) return;
+      active = false;
+      setArticle(null);
+      setMemoEditor(null);
+      setComments([]);
+      setDetailReload((prev) => prev + 1);
+    };
+    window.addEventListener(AUTH_CHANGE, handleAuthChange);
+
+    const load = async () => {
+      try {
+        const response = await getArticle(articleId, userId);
+        if (!active || authSession.read()?.id !== userId) return;
+        setArticle(response);
+        setLoadedUserId(userId);
+        if (!response.viewedByMe) {
+          try {
+            await addArticleView(articleId, userId);
+          } catch {
+            if (active && authSession.read()?.id === userId) {
+              toast.error("기사 조회 기록을 저장하지 못했습니다.");
+            }
+          }
+        }
+      } catch (error) {
+        if (active && authSession.read()?.id === userId) {
+          setArticleError(normalizeError(error).message);
+        }
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+      window.removeEventListener(AUTH_CHANGE, handleAuthChange);
+    };
+  }, [articleId, userId, isUnavailable, detailReload]);
 
   const fetchInitialData = useCallback(async () => {
     setIsLoading(true);
@@ -238,8 +288,8 @@ export default function ArticleDetailModal({
   };
 
   // 기사 저장 및 저장 취소
-  const handleSaveClick = () => {
-    if (!article || article.id !== articleId || !userId) return;
+  const handleSaveClick = async () => {
+    if (!article || article.id !== articleId || !userId || isBookmarkPending || isUnavailable) return;
 
     // [추가] 메모가 존재하는 기사 저장 취소 시 경고
     if (isSaved && (memo || activeMemoEditor?.text.trim())) {
@@ -250,13 +300,12 @@ export default function ArticleDetailModal({
       if (!confirmed) return;
     }
 
-    toggleSavedArticle(article);
-    setMemoEditor(null);
+    if (await toggleSavedArticle(article)) setMemoEditor(null);
   };
 
   // [추가] 메모 입력창 열기
   const handleMemoClick = () => {
-    if (!isSaved || !userId) return;
+    if (!isSaved || !userId || isBookmarkPending) return;
 
     if (isMemoEditing) {
       setMemoEditor(null);
@@ -271,14 +320,14 @@ export default function ArticleDetailModal({
   };
 
   // [추가] 메모 저장 및 수정
-  const handleSaveMemo = () => {
-    if (!activeMemoEditor || !isSaved) return;
+  const handleSaveMemo = async () => {
+    if (!activeMemoEditor || !isSaved || isBookmarkPending) return;
 
     const text = activeMemoEditor.text.trim();
 
     if (!text || text.length > MEMO_MAX_LENGTH) return;
 
-    const success = updateArticleMemo(articleId, text);
+    const success = await updateArticleMemo(articleId, text);
 
     if (success) {
       setMemoEditor(null);
@@ -287,14 +336,15 @@ export default function ArticleDetailModal({
   };
 
   // [추가] 메모 삭제
-  const handleDeleteMemo = () => {
+  const handleDeleteMemo = async () => {
+    if (!isSaved || isBookmarkPending) return;
     const confirmed = window.confirm(
         "작성한 메모를 삭제하시겠습니까?",
     );
 
     if (!confirmed) return;
 
-    const success = deleteArticleMemo(articleId);
+    const success = await deleteArticleMemo(articleId);
 
     if (success) {
       setMemoEditor(null);
@@ -432,7 +482,22 @@ export default function ArticleDetailModal({
     });
   };
 
-  if (!article || article.id !== articleId) return null;
+  if (!article || article.id !== articleId || loadedUserId !== userId || isUnavailable || articleError) {
+    const message = isUnavailable
+        ? "열람할 수 없는 기사입니다. 기존 메모는 마이페이지 메모 목록에서 관리할 수 있습니다."
+        : articleError;
+    return (
+        <ModalLayout isOpen={true} onClose={handleCloseModal} width="w-[894px]">
+          <div className="p-6 text-14-r text-gray-500">
+            <p role={message ? "alert" : "status"}>{message ?? "기사를 불러오는 중입니다."}</p>
+            {message && userId && !isUnavailable && (
+                <button type="button" className="mt-3 text-cyan-500"
+                        onClick={() => setDetailReload((prev) => prev + 1)}>다시 불러오기</button>
+            )}
+          </div>
+        </ModalLayout>
+    );
+  }
 
   const formattedDate = format(
       article.publishDate,
@@ -469,6 +534,7 @@ export default function ArticleDetailModal({
                         size="sm"
                         variant="secondary"
                         className="w-[100px] shrink-0"
+                        disabled={isBookmarkPending}
                         onClick={handleMemoClick}
                         aria-expanded={isMemoEditing}
                     >
@@ -503,6 +569,7 @@ export default function ArticleDetailModal({
                     size="sm"
                     variant={isSaved ? "primary" : "secondary"}
                     className="w-[100px] shrink-0"
+                    disabled={isBookmarkPending}
                     onClick={handleSaveClick}
                     aria-pressed={isSaved}
                 >
@@ -524,6 +591,16 @@ export default function ArticleDetailModal({
 
               </div>
             </div>
+
+            {isBookmarkLoading && <p role="status" className="mb-3 text-12-r text-gray-400">저장 정보를 불러오는 중입니다.</p>}
+            {isBookmarkPending && !isBookmarkLoading && !bookmarkError && <p role="status" className="mb-3 text-12-r text-gray-400">변경 사항을 저장하는 중입니다.</p>}
+            {bookmarkError && (
+                <div role="alert" className="mb-3 text-12-r text-red-500">
+                  <p>{bookmarkError}</p>
+                  <button type="button" disabled={isBookmarkLoading} className="mt-1 text-cyan-500"
+                          onClick={async () => { await reloadBookmarks(); }}>다시 불러오기</button>
+                </div>
+            )}
 
             {/* 기사 정보 */}
             <div className="flex items-center gap-4 pb-6 mb-6 border-b border-gray-200">
@@ -629,6 +706,7 @@ export default function ArticleDetailModal({
                       placeholder="기사에 대한 생각이나 중요한 내용을 기록해 보세요."
                       maxLength={MEMO_MAX_LENGTH}
                       value={activeMemoEditor.text}
+                      disabled={isBookmarkPending}
                       onChange={(e) =>
                           setMemoEditor({
                             ...activeMemoEditor,
@@ -650,6 +728,7 @@ export default function ArticleDetailModal({
                                 size="sm"
                                 variant="secondary"
                                 className="w-[80px]"
+                                disabled={isBookmarkPending}
                                 onClick={() => setMemoEditor(null)}
                             >
                               취소
@@ -659,7 +738,7 @@ export default function ArticleDetailModal({
                                 type="button"
                                 size="sm"
                                 className="w-[110px]"
-                                disabled={!activeMemoEditor.text.trim()}
+                                disabled={isBookmarkPending || !activeMemoEditor.text.trim()}
                                 onClick={handleSaveMemo}
                             >
                               메모 저장
@@ -679,6 +758,7 @@ export default function ArticleDetailModal({
 
                           <button
                               type="button"
+                              disabled={isBookmarkPending}
                               className="text-14-m text-cyan-500 hover:text-cyan-600"
                               onClick={handleMemoClick}
                           >
@@ -687,6 +767,7 @@ export default function ArticleDetailModal({
 
                           <button
                               type="button"
+                              disabled={isBookmarkPending}
                               className="text-14-m text-red-500 hover:text-red-600"
                               onClick={handleDeleteMemo}
                           >

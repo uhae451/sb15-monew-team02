@@ -1,148 +1,207 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
+import { deleteInterest, getCreatedInterests, updateInterest } from "@/api/interests";
+import type { InterestListItem as MyInterest } from "@/api/interests/types";
+import { useAuthInfo } from "@/features/auth/hooks/useAuthInfo";
+import { authSession } from "@/features/auth/utils/authSession";
+import { AUTH_CHANGE } from "@/shared/constants/events";
+import { normalizeError } from "@/shared/lib/normalizeError";
 import Button from "@/shared/components/button/Button";
 import EmptyState from "@/shared/components/EmptyState";
+import type { InterestId, UserId } from "@/types/ids";
 
-type MyInterest = {
-  id: string;
-  name: string;
-  keywords: string[];
-  subscriberCount: number;
+type InterestSession = {
+  userId: NonNullable<UserId>;
+  active: boolean;
+  busy: boolean;
+  controller: AbortController;
 };
 
-// 프론트엔드 테스트용 임시 데이터
-// 추후 백엔드 API 조회 결과로 교체
-const MOCK_INTERESTS: MyInterest[] = [
-  {
-    id: "1",
-    name: "백엔드 개발",
-    keywords: ["Java", "Spring Boot", "PostgreSQL"],
-    subscriberCount: 12,
-  },
-  {
-    id: "2",
-    name: "인공지능",
-    keywords: ["AI", "LLM", "ChatGPT"],
-    subscriberCount: 8,
-  },
-  {
-    id: "3",
-    name: "클라우드 컴퓨팅",
-    keywords: ["AWS", "Docker", "ECS"],
-    subscriberCount: 5,
-  },
-];
-
 export default function MyInterestList() {
-  const [interests, setInterests] =
-      useState<MyInterest[]>(MOCK_INTERESTS);
+  const { userId } = useAuthInfo();
+  const [result, setResult] = useState<{ userId: UserId; interests: MyInterest[] }>({
+    userId,
+    interests: [],
+  });
+  const [isLoading, setIsLoading] = useState(true);
+  const [isPending, setIsPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadVersion, setReloadVersion] = useState(0);
+  const sessionRef = useRef<InterestSession | null>(null);
 
   const [searchKeyword, setSearchKeyword] = useState("");
-
-  const [editingId, setEditingId] =
-      useState<string | null>(null);
-
-  const [editingKeywords, setEditingKeywords] =
-      useState<string[]>([]);
-
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingKeywords, setEditingKeywords] = useState<string[]>([]);
   const [newKeyword, setNewKeyword] = useState("");
+
+  const isCurrentSession = useCallback((session: InterestSession) => (
+    session.active && sessionRef.current === session && authSession.read()?.id === session.userId
+  ), []);
+
+  useEffect(() => {
+    if (!userId) {
+      setResult({ userId, interests: [] });
+      setIsLoading(false);
+      return;
+    }
+
+    const session: InterestSession = {
+      userId,
+      active: true,
+      busy: false,
+      controller: new AbortController(),
+    };
+    sessionRef.current = session;
+    setResult((prev) => prev.userId === userId ? prev : { userId, interests: [] });
+    setIsLoading(true);
+    setIsPending(false);
+    setError(null);
+
+    const handleAuthChange = () => {
+      if (authSession.read()?.id === session.userId) return;
+      session.active = false;
+      session.controller.abort();
+      setResult({ userId: null, interests: [] });
+      setEditingId(null);
+      setEditingKeywords([]);
+      setNewKeyword("");
+      setError(null);
+      setIsPending(false);
+      setReloadVersion((prev) => prev + 1);
+    };
+    window.addEventListener(AUTH_CHANGE, handleAuthChange);
+
+    const load = async () => {
+      try {
+        const interests = await getCreatedInterests(session.controller.signal);
+        if (isCurrentSession(session)) setResult({ userId, interests });
+      } catch (error) {
+        if (isCurrentSession(session) && !session.controller.signal.aborted) {
+          setError(normalizeError(error).message);
+        }
+      } finally {
+        if (isCurrentSession(session)) setIsLoading(false);
+      }
+    };
+    void load();
+
+    return () => {
+      session.active = false;
+      session.controller.abort();
+      window.removeEventListener(AUTH_CHANGE, handleAuthChange);
+    };
+  }, [userId, reloadVersion, isCurrentSession]);
+
+  const interests = result.userId === userId && authSession.read()?.id === userId
+    ? result.interests : [];
+  const isBusy = isLoading || isPending;
+
+  async function mutateInterest<T>(
+    request: (signal: AbortSignal) => Promise<T>,
+    apply: (value: T) => void,
+  ) {
+    const session = sessionRef.current;
+    if (!session || !isCurrentSession(session) || session.busy || isLoading) return false;
+    session.busy = true;
+    setIsPending(true);
+    setError(null);
+    try {
+      const value = await request(session.controller.signal);
+      if (!isCurrentSession(session)) return false;
+      apply(value);
+      return true;
+    } catch (error) {
+      if (isCurrentSession(session) && !session.controller.signal.aborted) {
+        setError(normalizeError(error).message);
+      }
+      return false;
+    } finally {
+      if (isCurrentSession(session)) {
+        session.busy = false;
+        setIsPending(false);
+      }
+    }
+  }
 
   // 관심사 검색
   const keyword = searchKeyword.trim().toLowerCase();
-
   const filteredInterests = interests.filter(
-      (interest) =>
-          interest.name.toLowerCase().includes(keyword) ||
-          interest.keywords.some((item) =>
-              item.toLowerCase().includes(keyword),
-          ),
+    (interest) => interest.name.toLowerCase().includes(keyword)
+      || interest.keywords.some((item) => item.toLowerCase().includes(keyword)),
   );
 
-  // 관심사 수정 시작
   const handleEdit = (interest: MyInterest) => {
+    if (isBusy) return;
     setEditingId(interest.id);
     setEditingKeywords([...interest.keywords]);
     setNewKeyword("");
   };
 
-  // 키워드 추가
   const handleAddKeyword = () => {
+    if (isBusy) return;
     const value = newKeyword.trim();
-
     if (!value) return;
-
-    if (
-        editingKeywords.some(
-            (item) =>
-                item.toLowerCase() === value.toLowerCase(),
-        )
-    ) {
+    if (editingKeywords.some((item) => item.toLowerCase() === value.toLowerCase())) {
       toast.warning("이미 등록된 키워드입니다.");
       return;
     }
-
     setEditingKeywords((prev) => [...prev, value]);
     setNewKeyword("");
   };
 
-  // 키워드 제거
   const handleRemoveKeyword = (keyword: string) => {
-    setEditingKeywords((prev) =>
-        prev.filter((item) => item !== keyword),
-    );
+    if (isBusy) return;
+    setEditingKeywords((prev) => prev.filter((item) => item !== keyword));
   };
 
-  // 관심사 수정 취소
   const handleCancelEdit = () => {
     setEditingId(null);
     setEditingKeywords([]);
     setNewKeyword("");
   };
 
-  // 관심사 수정 저장
-  const handleSave = (interestId: string) => {
+  const handleSave = async (interestId: InterestId) => {
+    if (isBusy) return;
     if (editingKeywords.length === 0) {
       toast.warning("키워드를 하나 이상 등록해주세요.");
       return;
     }
-
     if (newKeyword.trim()) {
       toast.warning("입력한 키워드를 먼저 추가해주세요.");
       return;
     }
 
-    setInterests((prev) =>
-        prev.map((interest) =>
-            interest.id === interestId
-                ? {
-                  ...interest,
-                  keywords: [...editingKeywords],
-                }
-                : interest,
-        ),
+    const success = await mutateInterest(
+      (signal) => updateInterest(interestId, { keywords: [...editingKeywords] }, signal),
+      (updated) => setResult((prev) => ({
+        ...prev,
+        interests: prev.interests.map((interest) => interest.id === updated.id ? updated : interest),
+      })),
     );
-
-    handleCancelEdit();
-    toast.success("관심사가 수정되었습니다.");
+    if (success) {
+      handleCancelEdit();
+      toast.success("관심사가 수정되었습니다.");
+    }
   };
 
-  // 관심사 삭제
-  const handleDelete = (interest: MyInterest) => {
+  const handleDelete = async (interest: MyInterest) => {
+    if (isBusy) return;
     const confirmed = window.confirm(
-        `"${interest.name}" 관심사를 삭제하시겠습니까?\n현재 구독자: ${interest.subscriberCount}명`,
+      '"' + interest.name + '" 관심사를 삭제하시겠습니까?\n현재 구독자: ' + interest.subscriberCount + "명",
     );
-
     if (!confirmed) return;
 
-    setInterests((prev) =>
-        prev.filter((item) => item.id !== interest.id),
+    const success = await mutateInterest(
+      (signal) => deleteInterest(interest.id, signal),
+      () => setResult((prev) => ({
+        ...prev,
+        interests: prev.interests.filter((item) => item.id !== interest.id),
+      })),
     );
-
-    if (editingId === interest.id) {
-      handleCancelEdit();
+    if (success) {
+      if (editingId === interest.id) handleCancelEdit();
+      toast.success("관심사가 삭제되었습니다.");
     }
-
-    toast.success("관심사가 삭제되었습니다.");
   };
 
   return (
@@ -203,6 +262,15 @@ export default function MyInterestList() {
           </div>
         </div>
 
+        {isLoading && <p role="status" className="text-14-r text-gray-400">관심사를 불러오는 중입니다.</p>}
+        {error && (
+            <div role="alert" className="text-14-r text-red-500">
+              <p>{error}</p>
+              <button type="button" disabled={isBusy} className="mt-2 text-cyan-500"
+                      onClick={() => setReloadVersion((prev) => prev + 1)}>다시 불러오기</button>
+            </div>
+        )}
+
         {/* 검색 결과 */}
         {searchKeyword.trim() && (
             <div className="text-14-r text-gray-400">
@@ -211,7 +279,7 @@ export default function MyInterestList() {
         )}
 
         {/* 빈 화면 */}
-        {filteredInterests.length === 0 ? (
+        {!isLoading && !error && filteredInterests.length === 0 ? (
             <div className="min-h-[500px]">
               <EmptyState
                   message={
@@ -260,6 +328,7 @@ export default function MyInterestList() {
 
                                     <button
                                         type="button"
+                                        disabled={isBusy}
                                         aria-label={`${keyword} 제거`}
                                         onClick={() =>
                                             handleRemoveKeyword(keyword)
@@ -285,6 +354,7 @@ export default function MyInterestList() {
                                   placeholder="새로운 키워드 입력"
                                   aria-label="새로운 키워드 입력"
                                   value={newKeyword}
+                                  disabled={isBusy}
                                   onChange={(e) =>
                                       setNewKeyword(e.target.value)
                                   }
@@ -296,7 +366,7 @@ export default function MyInterestList() {
                                   size="sm"
                                   variant="secondary"
                                   className="w-[80px]"
-                                  disabled={!newKeyword.trim()}
+                                  disabled={isBusy || !newKeyword.trim()}
                               >
                                 추가
                               </Button>
@@ -309,6 +379,7 @@ export default function MyInterestList() {
                                   type="button"
                                   size="sm"
                                   variant="secondary"
+                                  disabled={isBusy}
                                   className="w-[80px]"
                                   onClick={handleCancelEdit}
                               >
@@ -319,10 +390,8 @@ export default function MyInterestList() {
                                   type="button"
                                   size="sm"
                                   className="w-[100px]"
-                                  onClick={() =>
-                                      handleSave(interest.id)
-                                  }
-                                  disabled={editingKeywords.length === 0}
+                                  onClick={async () => { await handleSave(interest.id); }}
+                                  disabled={isBusy || editingKeywords.length === 0}
                               >
                                 변경 저장
                               </Button>
@@ -378,6 +447,7 @@ export default function MyInterestList() {
                           {!isEditing && (
                               <button
                                   type="button"
+                                  disabled={isBusy}
                                   className="text-14-m text-cyan-500 hover:text-cyan-600"
                                   onClick={() => handleEdit(interest)}
                               >
@@ -387,8 +457,9 @@ export default function MyInterestList() {
 
                           <button
                               type="button"
+                              disabled={isBusy}
                               className="text-14-m text-red-500 hover:text-red-600"
-                              onClick={() => handleDelete(interest)}
+                              onClick={async () => { await handleDelete(interest); }}
                           >
                             삭제
                           </button>

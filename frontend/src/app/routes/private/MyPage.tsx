@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import ProfileCard from "@/features/user/components/ProfileCard";
 import MyPageTabs from "@/features/mypage/components/MyPageTabs";
@@ -6,8 +6,12 @@ import BookmarkFolderPanel from "@/features/mypage/components/BookmarkFolderPane
 import SavedArticleList from "@/features/mypage/components/SavedArticleList";
 import ArticleMemoList from "@/features/mypage/components/ArticleMemoList";
 import MyInterestList from "@/features/mypage/components/MyInterestList";
+import { useAuthInfo } from "@/features/auth/hooks/useAuthInfo";
+import useSavedArticles from "@/features/mypage/hooks/useSavedArticles";
 
 export default function MyPage() {
+  const { userId } = useAuthInfo();
+  const { folders, isLoading } = useSavedArticles(userId);
   const [sp] = useSearchParams();
   const current = sp.get("tab");
 
@@ -15,6 +19,19 @@ export default function MyPage() {
 
   const [dragOverFolder, setDragOverFolder] =
       useState<string | null>(null);
+
+  const activeFolder = folders.some((folder) => folder.id === selectedFolder) ? selectedFolder : "all";
+
+  useEffect(() => {
+    setSelectedFolder("all");
+    setDragOverFolder(null);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!isLoading && selectedFolder !== "all" && !folders.some((folder) => folder.id === selectedFolder)) {
+      setSelectedFolder("all");
+    }
+  }, [folders, isLoading, selectedFolder]);
 
   const tab =
       current === "interests" || current === "memos"
@@ -32,7 +49,8 @@ export default function MyPage() {
 
           {tab === "saved" && (
               <BookmarkFolderPanel
-                  selectedFolder={selectedFolder}
+                  key={userId ?? "anonymous"}
+                  selectedFolder={activeFolder}
                   onSelectFolder={setSelectedFolder}
                   dragOverFolder={dragOverFolder}
                   onDragOverFolder={setDragOverFolder}
@@ -49,18 +67,19 @@ export default function MyPage() {
             {/* 저장한 기사 */}
             {tab === "saved" && (
                 <SavedArticleList
-                    selectedFolder={selectedFolder}
+                    key={userId ?? "anonymous"}
+                    selectedFolder={activeFolder}
                 />
             )}
 
             {/* 내가 만든 관심사 */}
             {tab === "interests" && (
-                <MyInterestList />
+                <MyInterestList key={userId ?? "anonymous"} />
             )}
 
             {/* 메모 모아보기 */}
             {tab === "memos" && (
-                <ArticleMemoList />
+                <ArticleMemoList key={userId ?? "anonymous"} />
             )}
 
           </div>

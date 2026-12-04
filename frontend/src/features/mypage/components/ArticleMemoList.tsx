@@ -40,6 +40,10 @@ export default function ArticleMemoList() {
     folders,
     updateArticleMemo,
     deleteArticleMemo,
+    isLoading,
+    isPending,
+    error,
+    reload,
   } = useSavedArticles(userId);
 
   const {
@@ -109,6 +113,7 @@ export default function ArticleMemoList() {
       articleId: ArticleId,
       memo: string,
   ) => {
+    if (isPending) return;
     setEditingArticleId(articleId);
     setEditingMemo(memo);
   };
@@ -120,14 +125,15 @@ export default function ArticleMemoList() {
   };
 
   // 메모 수정 저장
-  const handleSaveMemo = (articleId: ArticleId) => {
+  const handleSaveMemo = async (articleId: ArticleId) => {
+    if (isPending) return;
     const content = editingMemo.trim();
 
     if (!content || content.length > MEMO_MAX_LENGTH) {
       return;
     }
 
-    const success = updateArticleMemo(
+    const success = await updateArticleMemo(
         articleId,
         content,
     );
@@ -139,14 +145,15 @@ export default function ArticleMemoList() {
   };
 
   // 메모 삭제
-  const handleDeleteMemo = (articleId: ArticleId) => {
+  const handleDeleteMemo = async (articleId: ArticleId) => {
+    if (isPending) return;
     const confirmed = window.confirm(
         "작성한 메모를 삭제하시겠습니까? 저장한 기사는 유지됩니다.",
     );
 
     if (!confirmed) return;
 
-    const success = deleteArticleMemo(articleId);
+    const success = await deleteArticleMemo(articleId);
 
     if (success) {
       if (editingArticleId === articleId) {
@@ -232,6 +239,15 @@ export default function ArticleMemoList() {
           </div>
         </div>
 
+        {isLoading && <p role="status" className="text-14-r text-gray-400">메모를 불러오는 중입니다.</p>}
+        {error && (
+            <div role="alert" className="text-14-r text-red-500">
+              <p>{error}</p>
+              <button type="button" disabled={isLoading} className="mt-2 text-cyan-500"
+                      onClick={async () => { await reload(); }}>다시 불러오기</button>
+            </div>
+        )}
+
         {/* 검색 결과 개수 */}
         {searchKeyword.trim() && (
             <div className="text-14-r text-gray-400">
@@ -240,7 +256,7 @@ export default function ArticleMemoList() {
         )}
 
         {/* 저장된 메모가 없는 경우 */}
-        {filteredArticles.length === 0 ? (
+        {!isLoading && !error && filteredArticles.length === 0 ? (
             <div className="min-h-[500px]">
               <EmptyState
                   message={
@@ -304,8 +320,9 @@ export default function ArticleMemoList() {
 
                         <button
                             type="button"
+                            disabled={!article.available}
                             className="text-left text-18-sb text-gray-900 hover:text-cyan-500 break-words min-w-0"
-                            onClick={() => openModal(article)}
+                            onClick={() => { if (article.available) openModal(article); }}
                         >
                           {getPlainText(article.title)}
                         </button>
@@ -315,6 +332,7 @@ export default function ArticleMemoList() {
                       <div className="flex items-center gap-3 mb-4 text-14-r text-gray-400">
 
                         <span>{article.source}</span>
+                        {!article.available && <span>열람 불가 · 메모 관리 가능</span>}
 
                         {folderName && (
                             <>
@@ -348,6 +366,7 @@ export default function ArticleMemoList() {
 
                     <textarea
                         value={editingMemo}
+                        disabled={isPending}
                         onChange={(e) =>
                             setEditingMemo(e.target.value)
                         }
@@ -369,6 +388,7 @@ export default function ArticleMemoList() {
                                     type="button"
                                     size="sm"
                                     variant="secondary"
+                                    disabled={isPending}
                                     className="w-[80px]"
                                     onClick={handleCancelEdit}
                                 >
@@ -379,10 +399,8 @@ export default function ArticleMemoList() {
                                     type="button"
                                     size="sm"
                                     className="w-[100px]"
-                                    disabled={!editingMemo.trim()}
-                                    onClick={() =>
-                                        handleSaveMemo(article.id)
-                                    }
+                                    disabled={isPending || !editingMemo.trim()}
+                                    onClick={async () => { await handleSaveMemo(article.id); }}
                                 >
                                   메모 저장
                                 </Button>
@@ -421,15 +439,17 @@ export default function ArticleMemoList() {
 
                           <button
                               type="button"
+                              disabled={!article.available}
                               className="text-14-m text-cyan-500 hover:text-cyan-600"
-                              onClick={() => openModal(article)}
+                              onClick={() => { if (article.available) openModal(article); }}
                           >
-                            기사 보기
+                            {article.available ? "기사 보기" : "열람 불가"}
                           </button>
 
                           {!isEditing && (
                               <button
                                   type="button"
+                                  disabled={isPending}
                                   className="text-14-m text-cyan-500 hover:text-cyan-600"
                                   onClick={() =>
                                       handleEditMemo(
@@ -444,10 +464,9 @@ export default function ArticleMemoList() {
 
                           <button
                               type="button"
+                              disabled={isPending}
                               className="text-14-m text-red-500 hover:text-red-600"
-                              onClick={() =>
-                                  handleDeleteMemo(article.id)
-                              }
+                              onClick={async () => { await handleDeleteMemo(article.id); }}
                           >
                             삭제
                           </button>
@@ -461,7 +480,7 @@ export default function ArticleMemoList() {
         )}
 
         {/* 기존 기사 상세 팝업 재사용 */}
-        {initialData && (
+        {initialData && memoArticles.find((article) => article.id === initialData.id)?.available !== false && (
             <ArticleDetailModal
                 articleId={initialData.id}
                 onClose={onClose}

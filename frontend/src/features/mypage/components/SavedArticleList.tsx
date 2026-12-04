@@ -13,7 +13,7 @@ type Props = {
 
 export default function SavedArticleList({ selectedFolder }: Props) {
   const { userId } = useAuthInfo();
-  const { savedArticles } = useSavedArticles(userId);
+  const { savedArticles, toggleSavedArticle, isLoading, isPending, error, reload } = useSavedArticles(userId);
 
   const {
     openModal,
@@ -31,7 +31,15 @@ export default function SavedArticleList({ selectedFolder }: Props) {
 
   return (
       <>
-        {filteredArticles.length === 0 ? (
+        {isLoading && <p role="status" className="py-4 text-14-r text-gray-400">저장한 기사를 불러오는 중입니다.</p>}
+        {error && (
+            <div role="alert" className="py-4 text-14-r text-red-500">
+              <p>{error}</p>
+              <button type="button" disabled={isLoading} className="mt-2 text-cyan-500"
+                      onClick={async () => { await reload(); }}>다시 불러오기</button>
+            </div>
+        )}
+        {!isLoading && !error && filteredArticles.length === 0 ? (
             <div className="min-h-[600px]">
               <EmptyState message="아직 저장한 기사가 없습니다." />
             </div>
@@ -40,7 +48,7 @@ export default function SavedArticleList({ selectedFolder }: Props) {
               {filteredArticles.map((article) => (
                   <li
                       key={article.id}
-                      draggable
+                      draggable={!isPending}
                       className="cursor-grab active:cursor-grabbing"
                       onDragStart={(e) => {
                         e.dataTransfer.setData(
@@ -52,14 +60,25 @@ export default function SavedArticleList({ selectedFolder }: Props) {
                   >
                     <NewsCard
                         article={article}
-                        onClick={() => openModal(article)}
+                        onClick={() => { if (article.available) openModal(article); }}
                     />
+                    {!article.available && (
+                        <div className="flex items-center justify-between gap-3 pb-4 text-14-r text-gray-400">
+                          <span>열람할 수 없는 기사입니다. 기존 메모는 메모 목록에서 관리할 수 있습니다.</span>
+                          <button type="button" disabled={isPending} className="shrink-0 text-red-500"
+                                  onClick={async () => {
+                                    if (isPending) return;
+                                    if (article.memo && !window.confirm("기사 저장을 취소하면 작성한 메모도 삭제됩니다. 계속하시겠습니까?")) return;
+                                    await toggleSavedArticle(article);
+                                  }}>저장 취소</button>
+                        </div>
+                    )}
                   </li>
               ))}
             </ul>
         )}
 
-        {initialData && (
+        {initialData && savedArticles.find((article) => article.id === initialData.id)?.available !== false && (
             <ArticleDetailModal
                 articleId={initialData.id}
                 onClose={onClose}

@@ -26,6 +26,10 @@ export default function BookmarkFolderPanel({
     renameFolder,
     deleteFolder,
     moveSavedArticle,
+    isLoading,
+    isPending,
+    error,
+    reload,
   } = useSavedArticles(userId);
 
   const [isAdding, setIsAdding] = useState(false);
@@ -55,8 +59,9 @@ export default function BookmarkFolderPanel({
   ];
 
   // 폴더 추가
-  const handleAddFolder = () => {
-    const newFolderId = addFolder(folderName);
+  const handleAddFolder = async () => {
+    if (isPending) return;
+    const newFolderId = await addFolder(folderName);
 
     if (!newFolderId) return;
 
@@ -66,15 +71,16 @@ export default function BookmarkFolderPanel({
   };
 
   // 폴더 이름 수정
-  const handleRenameFolder = (folderId: string) => {
-    if (!renameFolder(folderId, editingFolderName)) return;
+  const handleRenameFolder = async (folderId: string) => {
+    if (isPending || !await renameFolder(folderId, editingFolderName)) return;
 
     setEditingFolderId(null);
     setEditingFolderName("");
   };
 
   // 폴더 삭제
-  const handleDeleteFolder = (folderId: string) => {
+  const handleDeleteFolder = async (folderId: string) => {
+    if (isPending) return;
     setOpenMenuId(null);
 
     if (
@@ -85,11 +91,7 @@ export default function BookmarkFolderPanel({
       return;
     }
 
-    if (!deleteFolder(folderId)) return;
-
-    if (selectedFolder === folderId) {
-      onSelectFolder("all");
-    }
+    if (!await deleteFolder(folderId)) return;
   };
 
   return (
@@ -103,6 +105,7 @@ export default function BookmarkFolderPanel({
 
           <button
               type="button"
+              disabled={isPending}
               className="text-cyan-500 hover:text-cyan-600"
               aria-label="폴더 추가"
               onClick={() => {
@@ -128,19 +131,29 @@ export default function BookmarkFolderPanel({
           </button>
         </div>
 
+        {isLoading && <p role="status" className="mb-3 text-12-r text-gray-400">보관함을 불러오는 중입니다.</p>}
+        {error && (
+            <div role="alert" className="mb-3 text-12-r text-red-500">
+              <p>{error}</p>
+              <button type="button" disabled={isLoading} className="mt-1 text-cyan-500"
+                      onClick={async () => { await reload(); }}>다시 불러오기</button>
+            </div>
+        )}
+
         {/* 폴더 추가 입력창 */}
         {isAdding && (
             <form
                 className="flex flex-col gap-2 mb-4"
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
-                  handleAddFolder();
+                  await handleAddFolder();
                 }}
             >
               <input
                   type="text"
                   placeholder="폴더 이름 입력"
                   value={folderName}
+                  disabled={isPending}
                   onChange={(e) => setFolderName(e.target.value)}
                   className="w-full border border-gray-200 rounded-lg px-3 py-2 text-14-r"
                   maxLength={30}
@@ -150,6 +163,7 @@ export default function BookmarkFolderPanel({
               <div className="flex justify-end gap-2">
                 <button
                     type="button"
+                    disabled={isPending}
                     className="px-3 py-2 text-gray-500 text-14-m"
                     onClick={() => {
                       setIsAdding(false);
@@ -161,7 +175,7 @@ export default function BookmarkFolderPanel({
 
                 <button
                     type="submit"
-                    disabled={!folderName.trim()}
+                    disabled={isPending || !folderName.trim()}
                     className="px-3 py-2 rounded-lg bg-cyan-500 text-white text-14-m disabled:bg-gray-200"
                 >
                   추가
@@ -179,14 +193,15 @@ export default function BookmarkFolderPanel({
                   {editingFolderId === folder.id ? (
                       <form
                           className="flex flex-col gap-2"
-                          onSubmit={(e) => {
+                          onSubmit={async (e) => {
                             e.preventDefault();
-                            handleRenameFolder(folder.id);
+                            await handleRenameFolder(folder.id);
                           }}
                       >
                         <input
                             type="text"
                             value={editingFolderName}
+                            disabled={isPending}
                             onChange={(e) =>
                                 setEditingFolderName(e.target.value)
                             }
@@ -198,6 +213,7 @@ export default function BookmarkFolderPanel({
                         <div className="flex justify-end gap-2">
                           <button
                               type="button"
+                              disabled={isPending}
                               className="px-3 py-2 text-gray-500 text-14-m"
                               onClick={() => {
                                 setEditingFolderId(null);
@@ -209,7 +225,7 @@ export default function BookmarkFolderPanel({
 
                           <button
                               type="submit"
-                              disabled={!editingFolderName.trim()}
+                              disabled={isPending || !editingFolderName.trim()}
                               className="px-3 py-2 rounded-lg bg-cyan-500 text-white text-14-m disabled:bg-gray-200"
                           >
                             저장
@@ -228,6 +244,7 @@ export default function BookmarkFolderPanel({
 
                           // 폴더 위에 기사가 올라왔을 때
                           onDragOver={(e) => {
+                            if (isPending) return;
                             if (
                                 !e.dataTransfer.types.includes(
                                     ARTICLE_DRAG_TYPE,
@@ -250,21 +267,21 @@ export default function BookmarkFolderPanel({
                           }}
 
                           // 폴더에 기사를 내려놓았을 때
-                          onDrop={(e) => {
+                          onDrop={async (e) => {
                             e.preventDefault();
+                            onDragOverFolder(null);
+                            if (isPending) return;
 
                             const articleId = e.dataTransfer.getData(
                                 ARTICLE_DRAG_TYPE,
                             );
 
                             if (articleId) {
-                              moveSavedArticle(
+                              await moveSavedArticle(
                                   articleId,
                                   folder.id === "all" ? null : folder.id,
                               );
                             }
-
-                            onDragOverFolder(null);
                           }}
                       >
 
@@ -309,6 +326,7 @@ export default function BookmarkFolderPanel({
                             <div className="relative shrink-0">
                               <button
                                   type="button"
+                                  disabled={isPending}
                                   aria-label={`${folder.name} 관리`}
                                   aria-expanded={openMenuId === folder.id}
                                   className="pr-3 text-gray-400 hover:text-cyan-500"
@@ -334,6 +352,7 @@ export default function BookmarkFolderPanel({
                                   <div className="absolute right-0 top-full mt-1 z-20 w-[120px] bg-white border border-gray-200 rounded-lg shadow-md py-1">
                                     <button
                                         type="button"
+                                        disabled={isPending}
                                         className="w-full px-4 py-2 text-left text-14-m text-gray-700 hover:bg-gray-100"
                                         onClick={() => {
                                           setEditingFolderId(folder.id);
@@ -350,10 +369,9 @@ export default function BookmarkFolderPanel({
 
                                     <button
                                         type="button"
+                                        disabled={isPending}
                                         className="w-full px-4 py-2 text-left text-14-m text-red-500 hover:bg-gray-100"
-                                        onClick={() =>
-                                            handleDeleteFolder(folder.id)
-                                        }
+                                        onClick={async () => { await handleDeleteFolder(folder.id); }}
                                     >
                                       삭제
                                     </button>
