@@ -50,6 +50,8 @@ export default function ArticleDetailModal({
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [nextAfter, setNextAfter] = useState<string | null>(null);
 
+  const [isSaved, setIsSaved] = useState(false);
+
   const observerRef = useRef<IntersectionObserver>(null);
   const lastElementRef = useRef<HTMLDivElement>(null);
 
@@ -189,6 +191,10 @@ export default function ArticleDetailModal({
     }
   };
 
+  const handleSaveClick = () => {
+    setIsSaved((prev) => !prev);
+  };
+
   const handleApplyFilters = (value: string) => {
     if (value === "등록순") {
       setOrderBy("createdAt");
@@ -307,8 +313,35 @@ export default function ArticleDetailModal({
         disableClose={isConfirmOpen}
       >
         <div className="h-auto rounded-tr-3xl rounded-tl-3xl pt-10 px-10 pb-6 bg-white">
-          <div className="text-20-b text-gray-900 mb-2">
-            <span dangerouslySetInnerHTML={{ __html: article.title }} />
+          <div className="flex items-start justify-between gap-4 mb-2 pr-10">
+            <div
+                className="text-20-b text-gray-900 min-w-0"
+                dangerouslySetInnerHTML={{ __html: article.title }}
+            />
+
+            <Button
+                type="button"
+                size="sm"
+                variant={isSaved ? "primary" : "secondary"}
+                className="w-[100px] shrink-0"
+                onClick={handleSaveClick}
+                aria-pressed={isSaved}
+            >
+              <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill={isSaved ? "currentColor" : "none"}
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+              >
+                <path d="M5 3H19V21L12 16L5 21Z" />
+              </svg>
+
+              {isSaved ? "저장됨" : "저장"}
+            </Button>
           </div>
 
           <div className="flex items-center gap-4  pb-6 mb-6 border-b border-gray-200">
