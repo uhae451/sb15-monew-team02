@@ -2,28 +2,40 @@ package com.sprint.mission.sb15monewteam02.user.controller;
 
 
 import com.sprint.mission.sb15monewteam02.common.exception.InvalidCredentialsException;
+import com.sprint.mission.sb15monewteam02.common.exception.InvalidRefreshTokenException;
 import com.sprint.mission.sb15monewteam02.common.exception.UserNotFoundException;
+import com.sprint.mission.sb15monewteam02.user.dto.AuthResult;
 import com.sprint.mission.sb15monewteam02.user.dto.UserCreateRequest;
 import com.sprint.mission.sb15monewteam02.user.dto.UserDto;
 import com.sprint.mission.sb15monewteam02.common.exception.DuplicateEmailException;
 import com.sprint.mission.sb15monewteam02.common.exception.DuplicateNicknameException;
 import com.sprint.mission.sb15monewteam02.user.dto.UserLoginRequest;
 import com.sprint.mission.sb15monewteam02.user.dto.UserUpdateRequest;
+import com.sprint.mission.sb15monewteam02.user.security.JwtProvider;
+import com.sprint.mission.sb15monewteam02.user.security.SecurityConfig;
+import com.sprint.mission.sb15monewteam02.user.service.AuthService;
 import com.sprint.mission.sb15monewteam02.user.service.UserService;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
 import static com.sprint.mission.sb15monewteam02.common.exception.ErrorCode.DUPLICATE_EMAIL;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.willThrow;
@@ -33,6 +45,7 @@ import static org.mockito.Mockito.never;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import com.sprint.mission.sb15monewteam02.user.controller.UserController;
@@ -40,15 +53,31 @@ import com.sprint.mission.sb15monewteam02.user.controller.UserController;
  * UserController 웹 계층 테스트
  * - Controller, 예외 처리(@RestControllerAdvice), Bean Validation만 띄운다.
  * - Service는 가짜(MockitoBean)로 대체한다.
+ * - 실제 Security 규칙(SecurityConfig)을 함께 띄운다. JwtProvider는 가짜 (#70)
  */
 @WebMvcTest(UserController.class)
+@Import(SecurityConfig.class)
 class UserControllerTest {
+
+    private static final String REFRESH_COOKIE = "refresh_token";
+    private static final Duration REFRESH_TTL = Duration.ofDays(7);
 
     @Autowired
     private MockMvc mockMvc;          // 실제 서버 없이 HTTP 요청을 흉내 내는 도구
 
     @MockitoBean
     private UserService userService;  // 스프링 컨테이너에 가짜 Service를 등록
+
+    @MockitoBean
+    private AuthService authService;  // 로그인·재발급·로그아웃 (#70)
+
+    @MockitoBean
+    private JwtProvider jwtProvider;  // SecurityConfig 필터와 쿠키 만료 시간에 쓰인다
+
+    @BeforeEach
+    void setUpJwt() {
+        given(jwtProvider.getRefreshTtl()).willReturn(REFRESH_TTL);
+    }
 
     @Test
     @DisplayName("회원가입 성공 시 201 Created와 사용자 정보를 반환하고, 비밀번호는 응답에 없다")
@@ -198,11 +227,11 @@ class UserControllerTest {
     }
 
     @Test
-    @DisplayName("로그인 성공 시 200 OK와 사용자 정보를 반환하고, 비밀번호는 응답에 없다")
+    @DisplayName("로그인 성공 시 200 OK와 사용자 정보·Access Token을 반환하고, 비밀번호와 Refresh Token은 본문에 없다")
     void login_success() throws Exception {
         UUID userId = UUID.randomUUID();
-        given(userService.login(any(UserLoginRequest.class)))
-                .willReturn(new UserDto(userId, "test@example.com", "테스터", Instant.now()));
+        given(authService.login(any(UserLoginRequest.class)))
+                .willReturn(authResult(userId, "access-token", "refresh-token"));
 
         mockMvc.perform(post("/api/users/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -211,13 +240,39 @@ class UserControllerTest {
                             """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(userId.toString()))
+                .andExpect(jsonPath("$.email").value("test@example.com"))
+                .andExpect(jsonPath("$.nickname").value("테스터"))
+                .andExpect(jsonPath("$.createdAt").exists())
+                .andExpect(jsonPath("$.accessToken").value("access-token"))
+                .andExpect(jsonPath("$.refreshToken").doesNotExist())
                 .andExpect(jsonPath("$.password").doesNotExist());
     }
 
     @Test
-    @DisplayName("로그인 실패 시 401과 USR_002 코드를 반환한다")
+    @DisplayName("로그인 성공 시 Refresh Token을 HttpOnly·Secure·SameSite=Strict 쿠키로 내려준다 (Path=/api/users, 7일)")
+    void login_success_refreshCookie() throws Exception {
+        given(authService.login(any(UserLoginRequest.class)))
+                .willReturn(authResult(UUID.randomUUID(), "access-token", "refresh-token"));
+
+        mockMvc.perform(post("/api/users/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            { "email": "test@example.com", "password": "password123" }
+                            """))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, allOf(
+                        containsString(REFRESH_COOKIE + "=refresh-token"),
+                        containsString("Path=/api/users"),
+                        containsString("Max-Age=" + REFRESH_TTL.toSeconds()),
+                        containsString("HttpOnly"),
+                        containsString("Secure"),
+                        containsString("SameSite=Strict"))));
+    }
+
+    @Test
+    @DisplayName("로그인 실패 시 401과 USR_002 코드를 반환하고, 쿠키를 내려주지 않는다")
     void login_fail_invalidCredentials() throws Exception {
-        given(userService.login(any())).willThrow(new InvalidCredentialsException());
+        given(authService.login(any())).willThrow(new InvalidCredentialsException());
 
         mockMvc.perform(post("/api/users/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -225,7 +280,8 @@ class UserControllerTest {
                             { "email": "test@example.com", "password": "wrong-pw" }
                             """))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("USR_002"));
+                .andExpect(jsonPath("$.code").value("USR_002"))
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
     }
 
     @ParameterizedTest(name = "[{index}] email = \"{0}\"")
@@ -239,7 +295,96 @@ class UserControllerTest {
                             """.formatted(email)))
                 .andExpect(status().isBadRequest());
 
-        then(userService).should(never()).login(any());
+        then(authService).should(never()).login(any());
+    }
+
+    @Test
+    @DisplayName("재발급 성공 시 쿠키의 Refresh Token으로 새 Access Token과 사용자 정보를 반환한다 (Access Token 없이 호출)")
+    void refresh_success() throws Exception {
+        UUID userId = UUID.randomUUID();
+        given(authService.refresh("old-refresh"))
+                .willReturn(authResult(userId, "new-access", "new-refresh"));
+
+        mockMvc.perform(post("/api/users/refresh")
+                        .cookie(new Cookie(REFRESH_COOKIE, "old-refresh")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(userId.toString()))
+                .andExpect(jsonPath("$.nickname").value("테스터"))
+                .andExpect(jsonPath("$.accessToken").value("new-access"))
+                .andExpect(jsonPath("$.refreshToken").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("재발급 성공 시 회전된 새 Refresh Token을 같은 속성의 쿠키로 다시 내려준다")
+    void refresh_success_rotatedCookie() throws Exception {
+        given(authService.refresh("old-refresh"))
+                .willReturn(authResult(UUID.randomUUID(), "new-access", "new-refresh"));
+
+        mockMvc.perform(post("/api/users/refresh")
+                        .cookie(new Cookie(REFRESH_COOKIE, "old-refresh")))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, allOf(
+                        containsString(REFRESH_COOKIE + "=new-refresh"),
+                        containsString("Path=/api/users"),
+                        containsString("Max-Age=" + REFRESH_TTL.toSeconds()),
+                        containsString("HttpOnly"),
+                        containsString("Secure"),
+                        containsString("SameSite=Strict"))));
+    }
+
+    @Test
+    @DisplayName("Refresh 쿠키가 없으면 500이 아니라 401과 AUTH_002")
+    void refresh_fail_noCookie() throws Exception {
+        given(authService.refresh(any())).willThrow(new InvalidRefreshTokenException());
+
+        mockMvc.perform(post("/api/users/refresh"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTH_002"));
+    }
+
+    @Test
+    @DisplayName("만료·위조·재사용된 Refresh Token이면 401과 AUTH_002, 새 쿠키를 내려주지 않는다")
+    void refresh_fail_invalidToken() throws Exception {
+        given(authService.refresh("stolen-refresh")).willThrow(new InvalidRefreshTokenException());
+
+        mockMvc.perform(post("/api/users/refresh")
+                        .cookie(new Cookie(REFRESH_COOKIE, "stolen-refresh")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTH_002"))
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
+    }
+
+    @Test
+    @DisplayName("로그아웃 시 쿠키의 Refresh Token을 폐기하고 204 No Content를 반환한다")
+    void logout_success() throws Exception {
+        mockMvc.perform(post("/api/users/logout")
+                        .cookie(new Cookie(REFRESH_COOKIE, "refresh-token")))
+                .andExpect(status().isNoContent());
+
+        then(authService).should().logout("refresh-token");
+    }
+
+    @Test
+    @DisplayName("로그아웃 시 같은 이름·같은 Path의 쿠키를 Max-Age=0으로 내려 브라우저에서 지운다")
+    void logout_success_clearCookie() throws Exception {
+        mockMvc.perform(post("/api/users/logout")
+                        .cookie(new Cookie(REFRESH_COOKIE, "refresh-token")))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, allOf(
+                        containsString(REFRESH_COOKIE + "="),
+                        containsString("Path=/api/users"),
+                        containsString("Max-Age=0"),
+                        containsString("HttpOnly"),
+                        containsString("Secure"),
+                        containsString("SameSite=Strict"))));
+    }
+
+    @Test
+    @DisplayName("쿠키 없이 로그아웃해도 204 No Content를 반환한다 (이미 로그아웃된 상태)")
+    void logout_success_noCookie() throws Exception {
+        mockMvc.perform(post("/api/users/logout"))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
     }
 
     @Test
@@ -342,5 +487,9 @@ class UserControllerTest {
         mockMvc.perform(delete("/api/users/{userId}/hard", UUID.randomUUID()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("USR_003"));
+    }
+
+    private static AuthResult authResult(UUID userId, String accessToken, String refreshToken) {
+        return new AuthResult(new UserDto(userId, "test@example.com", "테스터", Instant.now()), accessToken, refreshToken);
     }
 }
