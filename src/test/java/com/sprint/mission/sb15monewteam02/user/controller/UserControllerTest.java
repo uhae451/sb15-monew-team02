@@ -61,6 +61,7 @@ class UserControllerTest {
 
     private static final String REFRESH_COOKIE = "refresh_token";
     private static final Duration REFRESH_TTL = Duration.ofDays(7);
+    private static final String BEARER_TOKEN = "Bearer access-token";
 
     @Autowired
     private MockMvc mockMvc;          // 실제 서버 없이 HTTP 요청을 흉내 내는 도구
@@ -74,9 +75,13 @@ class UserControllerTest {
     @MockitoBean
     private JwtProvider jwtProvider;  // SecurityConfig 필터와 쿠키 만료 시간에 쓰인다
 
+    // 로그인한 사용자: "access-token"을 보내면 이 사용자로 인증된다 (본인 정보만 수정·삭제 가능)
+    private final UUID loginUserId = UUID.randomUUID();
+
     @BeforeEach
     void setUpJwt() {
         given(jwtProvider.getRefreshTtl()).willReturn(REFRESH_TTL);
+        given(jwtProvider.parseAccessToken("access-token")).willReturn(loginUserId);
     }
 
     @Test
@@ -390,11 +395,12 @@ class UserControllerTest {
     @Test
     @DisplayName("닉네임 수정 성공 시 200 OK와 수정된 사용자 정보를 반환한다")
     void update_success() throws Exception {
-        UUID userId = UUID.randomUUID();
+        UUID userId = loginUserId;
         given(userService.update(eq(userId), any(UserUpdateRequest.class)))
                 .willReturn(new UserDto(userId, "test@example.com", "새닉네임", Instant.now()));
 
         mockMvc.perform(patch("/api/users/{userId}", userId)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                             { "nickname": "새닉네임" }
@@ -409,7 +415,8 @@ class UserControllerTest {
     @ValueSource(strings = {"", "a", "012345678901234567890"})
     @DisplayName("수정할 닉네임이 비어 있거나 길이가 맞지 않으면 400을 반환한다")
     void update_fail_invalidNickname(String nickname) throws Exception {
-        mockMvc.perform(patch("/api/users/{userId}", UUID.randomUUID())
+        mockMvc.perform(patch("/api/users/{userId}", loginUserId)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                             { "nickname": "%s" }
@@ -424,7 +431,8 @@ class UserControllerTest {
     void update_fail_userNotFound() throws Exception {
         given(userService.update(any(), any())).willThrow(new UserNotFoundException());
 
-        mockMvc.perform(patch("/api/users/{userId}", UUID.randomUUID())
+        mockMvc.perform(patch("/api/users/{userId}", loginUserId)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                             { "nickname": "새닉네임" }
@@ -438,7 +446,8 @@ class UserControllerTest {
     void update_fail_duplicateNickname() throws Exception {
         given(userService.update(any(), any())).willThrow(new DuplicateNicknameException());
 
-        mockMvc.perform(patch("/api/users/{userId}", UUID.randomUUID())
+        mockMvc.perform(patch("/api/users/{userId}", loginUserId)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                             { "nickname": "새닉네임" }
@@ -450,9 +459,10 @@ class UserControllerTest {
     @Test
     @DisplayName("논리 삭제 성공 시 204 No Content를 반환한다")
     void softDelete_success() throws Exception {
-        UUID userId = UUID.randomUUID();
+        UUID userId = loginUserId;
 
-        mockMvc.perform(delete("/api/users/{userId}", userId))
+        mockMvc.perform(delete("/api/users/{userId}", userId)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN))
                 .andExpect(status().isNoContent());
 
         then(userService).should().softDelete(userId);
@@ -463,7 +473,8 @@ class UserControllerTest {
     void softDelete_fail_userNotFound() throws Exception {
         willThrow(new UserNotFoundException()).given(userService).softDelete(any());
 
-        mockMvc.perform(delete("/api/users/{userId}", UUID.randomUUID()))
+        mockMvc.perform(delete("/api/users/{userId}", loginUserId)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("USR_003"));
     }
@@ -471,9 +482,10 @@ class UserControllerTest {
     @Test
     @DisplayName("물리 삭제 성공 시 204 No Content를 반환한다")
     void hardDelete_success() throws Exception {
-        UUID userId = UUID.randomUUID();
+        UUID userId = loginUserId;
 
-        mockMvc.perform(delete("/api/users/{userId}/hard", userId))
+        mockMvc.perform(delete("/api/users/{userId}/hard", userId)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN))
                 .andExpect(status().isNoContent());
 
         then(userService).should().hardDelete(userId);
@@ -484,7 +496,8 @@ class UserControllerTest {
     void hardDelete_fail_userNotFound() throws Exception {
         willThrow(new UserNotFoundException()).given(userService).hardDelete(any());
 
-        mockMvc.perform(delete("/api/users/{userId}/hard", UUID.randomUUID()))
+        mockMvc.perform(delete("/api/users/{userId}/hard", loginUserId)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("USR_003"));
     }
