@@ -8,6 +8,7 @@ import com.sprint.mission.sb15monewteam02.user.dto.UserDto;
 import com.sprint.mission.sb15monewteam02.user.dto.UserLoginRequest;
 import com.sprint.mission.sb15monewteam02.user.dto.UserUpdateRequest;
 import com.sprint.mission.sb15monewteam02.user.entity.User;
+import com.sprint.mission.sb15monewteam02.user.repository.RefreshTokenRepository;
 import com.sprint.mission.sb15monewteam02.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ import com.sprint.mission.sb15monewteam02.common.exception.DuplicateNicknameExce
 @Transactional(readOnly = true)
 public class UserService {
     private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;   // 필드 추가 (import도)
     private final ApplicationEventPublisher eventPublisher;
     private final PasswordEncoder passwordEncoder;
     // 없는 이메일·삭제된 사용자 경로에서도 BCrypt 비교를 1번 실행하기 위한 해시 (#54)
@@ -82,6 +84,7 @@ public class UserService {
     public void softDelete(UUID userId) {
         User user = findActiveUser(userId);
         user.delete();
+        refreshTokenRepository.deleteAllByUserId(userId);
     }
     // 사용자 물리 삭제 (논리 삭제된 사용자도 삭제 가능)
     @Transactional
@@ -89,6 +92,7 @@ public class UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(UserNotFoundException::new);
         userRepository.delete(user);
+        refreshTokenRepository.deleteAllByUserId(userId);
         eventPublisher.publishEvent(new UserHardDeletedEvent(userId));
     }
     // 논리 삭제되지 않은 사용자 조회
