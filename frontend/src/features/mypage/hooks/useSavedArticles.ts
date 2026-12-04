@@ -8,7 +8,9 @@ export const ARTICLE_DRAG_TYPE = "application/x-monew-article";
 
 type SavedArticle = ArticleListItem & {
   folderId: string | null;
-  memo?: string; // [추가] 개인 메모
+  memo?: string;
+  memoCreatedAt?: string | null; // [추가] 메모 작성일
+  memoUpdatedAt?: string | null; // [추가] 메모 수정일
 };
 
 type BookmarkFolder = {
@@ -108,7 +110,13 @@ export default function useSavedArticles(userId: UserId) {
             (saved) => saved.id !== article.id,
         )
         : [
-          { ...article, folderId: null, memo: "" },
+          {
+            ...article,
+            folderId: null,
+            memo: "",
+            memoCreatedAt: null,
+            memoUpdatedAt: null,
+          },
           ...current.articles,
         ];
 
@@ -228,7 +236,7 @@ export default function useSavedArticles(userId: UserId) {
     });
   };
 
-  // [추가] 기사 메모 조회
+  // 기사 메모 조회
   const getArticleMemo = (articleId: string) => {
     return (
         savedArticles.find(
@@ -237,12 +245,19 @@ export default function useSavedArticles(userId: UserId) {
     );
   };
 
-  // [추가] 기사 메모 저장 및 수정
+  // [추가] 메모가 작성된 기사만 조회
+  const memoArticles = savedArticles.filter(
+      (article) => Boolean(article.memo?.trim()),
+  );
+
+  // [수정] 기사 메모 저장 및 수정
   const updateArticleMemo = (
       articleId: string,
       memo: string,
   ) => {
     const current = parseStore(getSnapshot());
+    const content = memo.trim();
+    const now = new Date().toISOString();
 
     if (
         !current.articles.some(
@@ -252,17 +267,39 @@ export default function useSavedArticles(userId: UserId) {
       return false;
     }
 
+    if (content.length > 1000) return false;
+
     return saveStore({
       ...current,
-      articles: current.articles.map((article) =>
-          article.id === articleId
-              ? { ...article, memo: memo.trim() }
-              : article,
-      ),
+      articles: current.articles.map((article) => {
+        if (article.id !== articleId) {
+          return article;
+        }
+
+        // 메모 삭제 시 날짜도 초기화
+        if (!content) {
+          return {
+            ...article,
+            memo: "",
+            memoCreatedAt: null,
+            memoUpdatedAt: null,
+          };
+        }
+
+        // 최초 작성일은 유지하고 수정일만 갱신
+        return {
+          ...article,
+          memo: content,
+          memoCreatedAt: article.memo?.trim()
+              ? article.memoCreatedAt ?? null
+              : now,
+          memoUpdatedAt: now,
+        };
+      }),
     });
   };
 
-  // [추가] 기사 메모 삭제
+  // 기사 메모 삭제
   const deleteArticleMemo = (articleId: string) => {
     return updateArticleMemo(articleId, "");
   };
@@ -279,5 +316,6 @@ export default function useSavedArticles(userId: UserId) {
     getArticleMemo,
     updateArticleMemo,
     deleteArticleMemo,
+    memoArticles, // [추가]
   };
 }
