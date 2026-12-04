@@ -4,6 +4,7 @@ import com.sprint.mission.sb15monewteam02.article.dto.ArticleCreateRequest;
 import com.sprint.mission.sb15monewteam02.article.dto.ArticleSearchRequest;
 import com.sprint.mission.sb15monewteam02.article.dto.ArticleSlice;
 import com.sprint.mission.sb15monewteam02.article.exception.DuplicateArticleException;
+import com.sprint.mission.sb15monewteam02.bookmark.repository.SavedArticleRepository;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.mockito.ArgumentCaptor;
@@ -59,6 +60,7 @@ public class ArticleServiceTest {
     assertThrows(IllegalStateException.class, () -> articleService.hardDelete(id));
     verify(articleRepository, never()).delete(any(Article.class));
     Mockito.verifyNoInteractions(articleViewRepository);
+    Mockito.verifyNoInteractions(savedArticleRepository);
   }
   @Test
   void returnsPageCursorAndUserViewStatus() {
@@ -106,6 +108,7 @@ public class ArticleServiceTest {
         () -> articleService.saveIfNew(request("https://example.com/failure"))));
   }
   @Mock ArticleViewRepository articleViewRepository;
+  @Mock SavedArticleRepository savedArticleRepository;
 
   private Article validArticle() {
     var input = request("https://example.com/article");
@@ -142,6 +145,7 @@ public class ArticleServiceTest {
     articleService.softDelete(id);
     assertTrue(article.isDeleted());
     verify(articleRepository, never()).delete(any(Article.class));
+    Mockito.verifyNoInteractions(savedArticleRepository);
   }
 
   @Test
@@ -150,9 +154,23 @@ public class ArticleServiceTest {
     Article article = validArticle();
     when(articleRepository.findForUpdate(id)).thenReturn(Optional.of(article));
     articleService.hardDelete(id);
-    var order = Mockito.inOrder(articleViewRepository, articleRepository);
+    var order = Mockito.inOrder(savedArticleRepository, articleViewRepository, articleRepository);
+    order.verify(savedArticleRepository).deleteAllByArticleId(id);
     order.verify(articleViewRepository).deleteAllByArticleId(id);
     order.verify(articleRepository).delete(article);
+  }
+
+  @Test
+  void bookmarkCleanupFailureStopsHardDeletion() {
+    UUID id = UUID.randomUUID();
+    Article article = validArticle();
+    when(articleRepository.findForUpdate(id)).thenReturn(Optional.of(article));
+    var failure = new IllegalStateException("bookmark cleanup failed");
+    when(savedArticleRepository.deleteAllByArticleId(id)).thenThrow(failure);
+
+    assertSame(failure, assertThrows(IllegalStateException.class, () -> articleService.hardDelete(id)));
+    Mockito.verifyNoInteractions(articleViewRepository);
+    verify(articleRepository, never()).delete(any(Article.class));
   }
 
   @Test
