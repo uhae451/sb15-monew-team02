@@ -15,6 +15,7 @@ import com.sprint.mission.sb15monewteam02.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -22,11 +23,13 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -181,5 +184,34 @@ class SubscriptionServiceTest {
         // when & then
         assertThatThrownBy(() -> subscriptionService.unsubscribe(interestId, userId))
                 .isInstanceOf(InterestNotFoundException.class);
+    }
+
+    @Test
+    void 사용자를_정리하면_구독하던_관심사의_구독자_수를_줄이고_구독을_삭제한다() {
+        // given
+        UUID otherInterestId = UUID.randomUUID();
+        Set<UUID> subscribed = Set.of(interestId, otherInterestId);
+        when(subscriptionRepository.findAllSubscribedInterestIds(userId)).thenReturn(subscribed);
+
+        // when
+        subscriptionService.removeAllByUser(userId);
+
+        // then: 구독 행을 지우기 전에 구독하던 관심사들의 수를 먼저 줄인다
+        InOrder inOrder = inOrder(interestRepository, subscriptionRepository);
+        inOrder.verify(interestRepository).decrementSubscriberCounts(subscribed);
+        inOrder.verify(subscriptionRepository).deleteAllByUserId(userId);
+    }
+
+    @Test
+    void 구독이_없는_사용자를_정리하면_아무것도_변경하지_않는다() {
+        // given
+        when(subscriptionRepository.findAllSubscribedInterestIds(userId)).thenReturn(Set.of());
+
+        // when
+        subscriptionService.removeAllByUser(userId);
+
+        // then
+        verify(interestRepository, never()).decrementSubscriberCounts(any());
+        verify(subscriptionRepository, never()).deleteAllByUserId(any());
     }
 }
