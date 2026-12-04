@@ -1,18 +1,20 @@
 import { NavLink } from "react-router";
 import { ROUTES } from "@/shared/constants/routes";
 
-type HeaderTabButtonVariant = "articles" | "interests" | "activities";
+type HeaderTabButtonVariant = "articles" | "interests" | "activities" | "mypage";
 
 const HEADER_TAB_BUTTON_TEXT: Record<HeaderTabButtonVariant, string> = {
   articles: "뉴스",
   interests: "관심사",
   activities: "활동내역",
+  mypage: "마이페이지",
 };
 
 const TAB_TO_PATH: Record<HeaderTabButtonVariant, string> = {
   articles: ROUTES.ARTICLES,
   interests: ROUTES.INTERESTS,
   activities: ROUTES.ACTIVITIES,
+  mypage: ROUTES.MYPAGE,
 };
 
 type HeaderTabButtonProps = {

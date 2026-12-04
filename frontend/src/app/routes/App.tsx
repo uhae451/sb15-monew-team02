@@ -8,6 +8,7 @@ import ArticlesPage from "@/app/routes/private/ArticlesPage";
 import InterestsPage from "@/app/routes/private/InterestsPage";
 import ActivitiesPage from "@/app/routes/private/ActivitiesPage";
 import NotFound from "@/app/routes/public/not-found";
+import MyPage from "@/app/routes/private/MyPage";
 import { RequireAuth } from "@/features/auth/guards/RequireAuth";
 
 function App() {
@@ -20,6 +21,7 @@ function App() {
           <Route path="/articles/:articleId" element={<ArticlesPage />} />
           <Route path="/interests" element={<InterestsPage />} />
           <Route path="/activities" element={<ActivitiesPage />} />
+          <Route path="/mypage" element={<MyPage />} />
         </Route>
       </Route>
 
