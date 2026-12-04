@@ -4,6 +4,7 @@ import com.sprint.mission.sb15monewteam02.article.entity.Article;
 import com.sprint.mission.sb15monewteam02.article.repository.ArticleRepository;
 import com.sprint.mission.sb15monewteam02.article.repository.ArticleViewRepository;
 import com.sprint.mission.sb15monewteam02.bookmark.dto.BookmarkFolderResponse;
+import com.sprint.mission.sb15monewteam02.bookmark.dto.BookmarkResponse;
 import com.sprint.mission.sb15monewteam02.bookmark.dto.SavedArticleResponse;
 import com.sprint.mission.sb15monewteam02.bookmark.entity.BookmarkFolder;
 import com.sprint.mission.sb15monewteam02.bookmark.entity.SavedArticle;
@@ -111,6 +112,13 @@ public class BookmarkService {
         .toList();
   }
 
+  public BookmarkResponse getBookmarks(UUID userId) {
+    // getSavedArticles의 활성 사용자 검증과 함께 하나의 읽기 트랜잭션에서 조회한다.
+    List<SavedArticleResponse> articles = getSavedArticles(userId);
+    List<BookmarkFolderResponse> folders = bookmarkFolderRepository.findAllWithArticleCountByUserId(userId);
+    return new BookmarkResponse(articles, folders);
+  }
+
   public boolean isArticleSaved(UUID userId, UUID articleId) {
     validateIds(userId, articleId);
     findActiveUser(userId);
@@ -179,6 +187,31 @@ public class BookmarkService {
         .orElseThrow(() -> new BusinessException(ErrorCode.SAVED_ARTICLE_NOT_FOUND));
     saved.moveToFolder(folder);
     return response(saved, userId);
+  }
+
+  @Transactional
+  public void updateArticleMemo(UUID userId, UUID articleId, String memo) {
+    validateIds(userId, articleId);
+    findActiveUser(userId);
+    if (memo == null || memo.length() > 1000) {
+      throw new BusinessException(ErrorCode.INVALID_INPUT);
+    }
+    // 폴더 이동과 같은 저장 기사 행을 잠가 메모·분류가 서로 덮어써지지 않게 한다.
+    SavedArticle saved = findOwnedSavedArticleForUpdate(userId, articleId);
+    saved.updateMemo(memo);
+  }
+
+  @Transactional
+  public void deleteArticleMemo(UUID userId, UUID articleId) {
+    validateIds(userId, articleId);
+    findActiveUser(userId);
+    SavedArticle saved = findOwnedSavedArticleForUpdate(userId, articleId);
+    saved.updateMemo(null);
+  }
+
+  private SavedArticle findOwnedSavedArticleForUpdate(UUID userId, UUID articleId) {
+    return savedArticleRepository.findForUpdateByUserIdAndArticleId(userId, articleId)
+        .orElseThrow(() -> new BusinessException(ErrorCode.SAVED_ARTICLE_NOT_FOUND));
   }
 
   private BookmarkFolder findOwnedFolderForUpdate(UUID userId, UUID folderId) {
