@@ -1,73 +1,73 @@
 import { useState } from "react";
+import { useAuthInfo } from "@/features/auth/hooks/useAuthInfo";
+import useSavedArticles, {
+  ARTICLE_DRAG_TYPE,
+} from "@/features/mypage/hooks/useSavedArticles";
 
-export default function BookmarkFolderPanel() {
-  const [selectedFolder, setSelectedFolder] = useState("all");
+type Props = {
+  selectedFolder: string;
+  onSelectFolder: (id: string) => void;
+  dragOverFolder: string | null;
+  onDragOverFolder: (id: string | null) => void;
+};
 
-  const [folders, setFolders] = useState([
-    { id: "all", name: "전체 기사", count: 0 },
-    { id: "uncategorized", name: "미분류", count: 0 },
-  ]);
+export default function BookmarkFolderPanel({
+                                              selectedFolder,
+                                              onSelectFolder,
+                                              dragOverFolder,
+                                              onDragOverFolder,
+                                            }: Props) {
+  const { userId } = useAuthInfo();
 
-  // 폴더 추가 상태
+  const {
+    savedArticles,
+    folders,
+    addFolder,
+    renameFolder,
+    deleteFolder,
+    moveSavedArticle,
+  } = useSavedArticles(userId);
+
   const [isAdding, setIsAdding] = useState(false);
   const [folderName, setFolderName] = useState("");
 
-  // 폴더 관리 메뉴 상태
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [openMenuId, setOpenMenuId] =
+      useState<string | null>(null);
 
-  // 폴더 이름 수정 상태
-  const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
+  const [editingFolderId, setEditingFolderId] =
+      useState<string | null>(null);
+
   const [editingFolderName, setEditingFolderName] = useState("");
+
+  // 폴더별 기사 개수 계산
+  const folderList = [
+    {
+      id: "all",
+      name: "전체 기사",
+      count: savedArticles.length,
+    },
+    ...folders.map((folder) => ({
+      ...folder,
+      count: savedArticles.filter(
+          (article) => article.folderId === folder.id,
+      ).length,
+    })),
+  ];
 
   // 폴더 추가
   const handleAddFolder = () => {
-    const name = folderName.trim();
+    const newFolderId = addFolder(folderName);
 
-    if (!name) return;
+    if (!newFolderId) return;
 
-    if (folders.some((folder) => folder.name === name)) {
-      alert("이미 존재하는 폴더 이름입니다.");
-      return;
-    }
-
-    const newFolder = {
-      id: crypto.randomUUID(),
-      name: name,
-      count: 0,
-    };
-
-    setFolders((prev) => [...prev, newFolder]);
-    setSelectedFolder(newFolder.id);
+    onSelectFolder(newFolderId);
     setFolderName("");
     setIsAdding(false);
   };
 
   // 폴더 이름 수정
   const handleRenameFolder = (folderId: string) => {
-    const name = editingFolderName.trim();
-
-    if (!name) return;
-
-    if (folderId === "all" || folderId === "uncategorized") {
-      return;
-    }
-
-    if (
-        folders.some(
-            (folder) => folder.name === name && folder.id !== folderId,
-        )
-    ) {
-      alert("이미 존재하는 폴더 이름입니다.");
-      return;
-    }
-
-    setFolders((prev) =>
-        prev.map((folder) =>
-            folder.id === folderId
-                ? { ...folder, name }
-                : folder,
-        ),
-    );
+    if (!renameFolder(folderId, editingFolderName)) return;
 
     setEditingFolderId(null);
     setEditingFolderName("");
@@ -75,22 +75,20 @@ export default function BookmarkFolderPanel() {
 
   // 폴더 삭제
   const handleDeleteFolder = (folderId: string) => {
-    if (folderId === "all" || folderId === "uncategorized") {
-      return;
-    }
-
     setOpenMenuId(null);
 
-    if (!confirm("폴더를 삭제하시겠습니까?")) {
+    if (
+        !confirm(
+            "폴더를 삭제하시겠습니까? 저장한 기사는 유지됩니다.",
+        )
+    ) {
       return;
     }
 
-    setFolders((prev) =>
-        prev.filter((folder) => folder.id !== folderId),
-    );
+    if (!deleteFolder(folderId)) return;
 
     if (selectedFolder === folderId) {
-      setSelectedFolder("all");
+      onSelectFolder("all");
     }
   };
 
@@ -103,7 +101,6 @@ export default function BookmarkFolderPanel() {
           내 기사 보관함
         </span>
 
-          {/* 폴더 추가 버튼 */}
           <button
               type="button"
               className="text-cyan-500 hover:text-cyan-600"
@@ -124,7 +121,6 @@ export default function BookmarkFolderPanel() {
                 strokeWidth="1.7"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                aria-hidden="true"
             >
               <path d="M3 7V5a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
               <path d="M12 10v6M9 13h6" />
@@ -174,14 +170,12 @@ export default function BookmarkFolderPanel() {
             </form>
         )}
 
+        {/* 폴더 목록 */}
         <div className="border-t border-gray-200 pt-4">
-
-          {/* 폴더 목록 */}
           <div className="flex flex-col gap-2">
-            {folders.map((folder) => (
+            {folderList.map((folder) => (
                 <div key={folder.id}>
 
-                  {/* 폴더 이름 수정 입력창 */}
                   {editingFolderId === folder.id ? (
                       <form
                           className="flex flex-col gap-2"
@@ -224,18 +218,62 @@ export default function BookmarkFolderPanel() {
                       </form>
                   ) : (
                       <div
-                          className={`flex items-center rounded-lg ${
-                              selectedFolder === folder.id
-                                  ? "bg-cyan-100 text-cyan-700"
-                                  : "text-gray-500 hover:bg-gray-100"
+                          className={`flex items-center rounded-lg transition ${
+                              dragOverFolder === folder.id
+                                  ? "bg-cyan-100 ring-2 ring-cyan-500"
+                                  : selectedFolder === folder.id
+                                      ? "bg-cyan-100 text-cyan-700"
+                                      : "text-gray-500 hover:bg-gray-100"
                           }`}
+
+                          // 폴더 위에 기사가 올라왔을 때
+                          onDragOver={(e) => {
+                            if (
+                                !e.dataTransfer.types.includes(
+                                    ARTICLE_DRAG_TYPE,
+                                )
+                            ) return;
+
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = "move";
+                            onDragOverFolder(folder.id);
+                          }}
+
+                          // 폴더 영역에서 벗어났을 때
+                          onDragLeave={(e) => {
+                            if (
+                                e.relatedTarget instanceof Node &&
+                                e.currentTarget.contains(e.relatedTarget)
+                            ) return;
+
+                            onDragOverFolder(null);
+                          }}
+
+                          // 폴더에 기사를 내려놓았을 때
+                          onDrop={(e) => {
+                            e.preventDefault();
+
+                            const articleId = e.dataTransfer.getData(
+                                ARTICLE_DRAG_TYPE,
+                            );
+
+                            if (articleId) {
+                              moveSavedArticle(
+                                  articleId,
+                                  folder.id === "all" ? null : folder.id,
+                              );
+                            }
+
+                            onDragOverFolder(null);
+                          }}
                       >
 
-                        {/* 폴더 선택 버튼 */}
+                        {/* 폴더 선택 */}
                         <button
                             type="button"
+                            aria-pressed={selectedFolder === folder.id}
                             onClick={() => {
-                              setSelectedFolder(folder.id);
+                              onSelectFolder(folder.id);
                               setOpenMenuId(null);
                             }}
                             className="flex flex-1 min-w-0 items-center justify-between px-3 py-3 text-14-m"
@@ -250,7 +288,6 @@ export default function BookmarkFolderPanel() {
                                 strokeWidth="1.7"
                                 strokeLinejoin="round"
                                 className="shrink-0"
-                                aria-hidden="true"
                             >
                               {folder.id === "all" ? (
                                   <path d="M5 3H19V21L12 16L5 21Z" />
@@ -267,72 +304,63 @@ export default function BookmarkFolderPanel() {
                           <span>{folder.count}</span>
                         </button>
 
-                        {/* 사용자 생성 폴더 관리 메뉴 */}
-                        {folder.id !== "all" &&
-                            folder.id !== "uncategorized" && (
-                                <div className="relative shrink-0">
+                        {/* 폴더 관리 메뉴 */}
+                        {folder.id !== "all" && (
+                            <div className="relative shrink-0">
+                              <button
+                                  type="button"
+                                  aria-label={`${folder.name} 관리`}
+                                  aria-expanded={openMenuId === folder.id}
+                                  className="pr-3 text-gray-400 hover:text-cyan-500"
+                                  onClick={() =>
+                                      setOpenMenuId((prev) =>
+                                          prev === folder.id ? null : folder.id,
+                                      )
+                                  }
+                              >
+                                <svg
+                                    width="18"
+                                    height="18"
+                                    viewBox="0 0 24 24"
+                                    fill="currentColor"
+                                >
+                                  <circle cx="12" cy="5" r="1.5" />
+                                  <circle cx="12" cy="12" r="1.5" />
+                                  <circle cx="12" cy="19" r="1.5" />
+                                </svg>
+                              </button>
 
-                                  {/* 세로 점 3개 버튼 */}
-                                  <button
-                                      type="button"
-                                      aria-label={`${folder.name} 관리`}
-                                      aria-expanded={openMenuId === folder.id}
-                                      className="pr-3 text-gray-400 hover:text-cyan-500"
-                                      onClick={() =>
-                                          setOpenMenuId((prev) =>
-                                              prev === folder.id
-                                                  ? null
-                                                  : folder.id,
-                                          )
-                                      }
-                                  >
-                                    <svg
-                                        width="18"
-                                        height="18"
-                                        viewBox="0 0 24 24"
-                                        fill="currentColor"
-                                        aria-hidden="true"
+                              {openMenuId === folder.id && (
+                                  <div className="absolute right-0 top-full mt-1 z-20 w-[120px] bg-white border border-gray-200 rounded-lg shadow-md py-1">
+                                    <button
+                                        type="button"
+                                        className="w-full px-4 py-2 text-left text-14-m text-gray-700 hover:bg-gray-100"
+                                        onClick={() => {
+                                          setEditingFolderId(folder.id);
+                                          setEditingFolderName(folder.name);
+                                          setOpenMenuId(null);
+                                          setIsAdding(false);
+                                          setFolderName("");
+                                        }}
                                     >
-                                      <circle cx="12" cy="5" r="1.5" />
-                                      <circle cx="12" cy="12" r="1.5" />
-                                      <circle cx="12" cy="19" r="1.5" />
-                                    </svg>
-                                  </button>
+                                      이름 수정
+                                    </button>
 
-                                  {/* 이름 수정 및 삭제 드롭다운 */}
-                                  {openMenuId === folder.id && (
-                                      <div className="absolute right-0 top-full mt-1 z-20 w-[120px] bg-white border border-gray-200 rounded-lg shadow-md py-1">
+                                    <div className="border-t border-gray-200" />
 
-                                        <button
-                                            type="button"
-                                            className="w-full px-4 py-2 text-left text-14-m text-gray-700 hover:bg-gray-100"
-                                            onClick={() => {
-                                              setEditingFolderId(folder.id);
-                                              setEditingFolderName(folder.name);
-                                              setOpenMenuId(null);
-                                              setIsAdding(false);
-                                              setFolderName("");
-                                            }}
-                                        >
-                                          이름 수정
-                                        </button>
-
-                                        <div className="border-t border-gray-200" />
-
-                                        <button
-                                            type="button"
-                                            className="w-full px-4 py-2 text-left text-14-m text-red-500 hover:bg-gray-100"
-                                            onClick={() =>
-                                                handleDeleteFolder(folder.id)
-                                            }
-                                        >
-                                          삭제
-                                        </button>
-
-                                      </div>
-                                  )}
-                                </div>
-                            )}
+                                    <button
+                                        type="button"
+                                        className="w-full px-4 py-2 text-left text-14-m text-red-500 hover:bg-gray-100"
+                                        onClick={() =>
+                                            handleDeleteFolder(folder.id)
+                                        }
+                                    >
+                                      삭제
+                                    </button>
+                                  </div>
+                              )}
+                            </div>
+                        )}
                       </div>
                   )}
                 </div>
