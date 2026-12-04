@@ -13,6 +13,7 @@ import {
   updateComment,
 } from "@/api/comments";
 import { useAuthInfo } from "@/features/auth/hooks/useAuthInfo";
+import useSavedArticles from "@/features/mypage/hooks/useSavedArticles";
 import type { ArticleListItem } from "@/api/articles/types";
 import type { CommentItem, CommentsOrderBy } from "@/api/comments/types";
 import type { ArticleId, CommentId } from "@/types/ids";
@@ -50,8 +51,6 @@ export default function ArticleDetailModal({
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [nextAfter, setNextAfter] = useState<string | null>(null);
 
-  const [isSaved, setIsSaved] = useState(false);
-
   const observerRef = useRef<IntersectionObserver>(null);
   const lastElementRef = useRef<HTMLDivElement>(null);
 
@@ -63,6 +62,9 @@ export default function ArticleDetailModal({
   } = useConfirmModal();
 
   const { userId } = useAuthInfo();
+  // 기사 저장 관리
+  const { isArticleSaved, toggleSavedArticle } = useSavedArticles(userId);
+  const isSaved = isArticleSaved(articleId);
 
   useEffect(() => {
     if (articleId) {
@@ -192,7 +194,9 @@ export default function ArticleDetailModal({
   };
 
   const handleSaveClick = () => {
-    setIsSaved((prev) => !prev);
+    if (!article) return;
+
+    toggleSavedArticle(article);
   };
 
   const handleApplyFilters = (value: string) => {
