@@ -21,6 +21,7 @@ public enum ErrorCode {
   INTEREST_NOT_FOUND("ITR_004", "관심사를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
   DUPLICATE_SUBSCRIPTION("ITR_005", "이미 구독한 관심사입니다.", HttpStatus.CONFLICT),
   SUBSCRIPTION_NOT_FOUND("ITR_006", "구독 내역을 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+  INTEREST_FORBIDDEN("ITR_007", "본인이 등록한 관심사만 수정하거나 삭제할 수 있습니다.", HttpStatus.FORBIDDEN),
  
   DUPLICATE_EMAIL("USR_001","이미 가입된 이메일입니다.",HttpStatus.CONFLICT),
   INVALID_INPUT("CMN_400","입력값이 올바르지 않습니다.",HttpStatus.BAD_REQUEST),

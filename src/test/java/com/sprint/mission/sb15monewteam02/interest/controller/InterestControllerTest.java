@@ -1,6 +1,7 @@
 package com.sprint.mission.sb15monewteam02.interest.controller;
 
 import com.sprint.mission.sb15monewteam02.common.exception.DuplicateSubscriptionException;
+import com.sprint.mission.sb15monewteam02.common.exception.InterestForbiddenException;
 import com.sprint.mission.sb15monewteam02.common.exception.InterestKeywordEmptyException;
 import com.sprint.mission.sb15monewteam02.common.exception.SubscriptionNotFoundException;
 import com.sprint.mission.sb15monewteam02.interest.dto.GetInterestResponse;
@@ -74,8 +75,9 @@ class InterestControllerTest {
 
     @Test
     void 관심사_등록_요청이_성공하면_201을_응답한다() throws Exception {
-        Interest interest = Interest.create("인공지능", List.of("AI"));
-        when(interestService.register("인공지능", List.of("AI"))).thenReturn(interest);
+        // 등록자는 요청 본문이 아니라 토큰의 사용자 id로 전달된다
+        Interest interest = Interest.create("인공지능", List.of("AI"), loginUserId);
+        when(interestService.register("인공지능", List.of("AI"), loginUserId)).thenReturn(interest);
 
         mockMvc.perform(post("/api/interests")
                         .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN)
@@ -89,7 +91,7 @@ class InterestControllerTest {
 
     @Test
     void 유사한_이름이면_400을_응답한다() throws Exception {
-        when(interestService.register(any(), any()))
+        when(interestService.register(any(), any(), any()))
                 .thenThrow(new InterestNameSimilarException());
 
         mockMvc.perform(post("/api/interests")
@@ -105,7 +107,7 @@ class InterestControllerTest {
     void 키워드_수정_요청이_성공하면_200을_응답한다() throws Exception {
         UUID id = UUID.randomUUID();
         Interest interest = Interest.create("인공지능", List.of("LLM"));
-        when(interestService.updateKeywords(eq(id), eq(List.of("LLM")))).thenReturn(interest);
+        when(interestService.updateKeywords(eq(id), eq(List.of("LLM")), eq(loginUserId))).thenReturn(interest);
 
         mockMvc.perform(patch("/api/interests/{id}", id)
                         .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN)
@@ -120,7 +122,7 @@ class InterestControllerTest {
     @Test
     void 존재하지_않는_관심사의_키워드를_수정하면_404를_응답한다() throws Exception {
         UUID id = UUID.randomUUID();
-        when(interestService.updateKeywords(eq(id), any()))
+        when(interestService.updateKeywords(eq(id), any(), any()))
                 .thenThrow(new InterestNotFoundException());
 
         mockMvc.perform(patch("/api/interests/{id}", id)
@@ -136,7 +138,7 @@ class InterestControllerTest {
     @Test
     void 빈_키워드로_수정하면_400을_응답한다() throws Exception {
         UUID id = UUID.randomUUID();
-        when(interestService.updateKeywords(eq(id), eq(List.of())))
+        when(interestService.updateKeywords(eq(id), eq(List.of()), any()))
                 .thenThrow(new InterestKeywordEmptyException());
 
         mockMvc.perform(patch("/api/interests/{id}", id)
@@ -251,17 +253,53 @@ class InterestControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN))
                 .andExpect(status().isNoContent());
 
-        verify(interestService).delete(id);
+        verify(interestService).delete(id, loginUserId);
     }
 
     @Test
     void 존재하지_않는_관심사를_삭제하면_404를_응답한다() throws Exception {
         UUID id = UUID.randomUUID();
-        doThrow(new InterestNotFoundException()).when(interestService).delete(id);
+        doThrow(new InterestNotFoundException()).when(interestService).delete(id, loginUserId);
 
         mockMvc.perform(delete("/api/interests/{id}", id)
                         .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 다른_사용자가_등록한_관심사를_수정하면_403을_응답한다() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(interestService.updateKeywords(eq(id), any(), eq(loginUserId)))
+                .thenThrow(new InterestForbiddenException());
+
+        mockMvc.perform(patch("/api/interests/{id}", id)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"keywords": ["LLM"]}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ITR_007"));
+    }
+
+    @Test
+    void 다른_사용자가_등록한_관심사를_삭제하면_403을_응답한다() throws Exception {
+        UUID id = UUID.randomUUID();
+        doThrow(new InterestForbiddenException()).when(interestService).delete(id, loginUserId);
+
+        mockMvc.perform(delete("/api/interests/{id}", id)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ITR_007"));
+    }
+
+    @Test
+    void 토큰_없이_관심사를_삭제하면_401을_응답한다() throws Exception {
+        mockMvc.perform(delete("/api/interests/{id}", UUID.randomUUID()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTH_001"));
+
+        verify(interestService, never()).delete(any(), any());
     }
 
     @Test
