@@ -8,6 +8,7 @@ export const ARTICLE_DRAG_TYPE = "application/x-monew-article";
 
 type SavedArticle = ArticleListItem & {
   folderId: string | null;
+  memo?: string; // [추가] 개인 메모
 };
 
 type BookmarkFolder = {
@@ -89,7 +90,9 @@ export default function useSavedArticles(userId: UserId) {
 
   // 기사 저장 여부 확인
   const isArticleSaved = (articleId: string) => {
-    return savedArticles.some((article) => article.id === articleId);
+    return savedArticles.some(
+        (article) => article.id === articleId,
+    );
   };
 
   // 기사 저장 및 저장 취소
@@ -101,8 +104,13 @@ export default function useSavedArticles(userId: UserId) {
     );
 
     const articles = exists
-        ? current.articles.filter((saved) => saved.id !== article.id)
-        : [{ ...article, folderId: null }, ...current.articles];
+        ? current.articles.filter(
+            (saved) => saved.id !== article.id,
+        )
+        : [
+          { ...article, folderId: null, memo: "" },
+          ...current.articles,
+        ];
 
     saveStore({ ...current, articles });
   };
@@ -123,7 +131,8 @@ export default function useSavedArticles(userId: UserId) {
     }
 
     const newFolder = {
-      id: globalThis.crypto?.randomUUID?.() ??
+      id:
+          globalThis.crypto?.randomUUID?.() ??
           `${Date.now()}-${Math.random()}`,
       name,
     };
@@ -137,7 +146,10 @@ export default function useSavedArticles(userId: UserId) {
   };
 
   // 폴더 이름 수정
-  const renameFolder = (folderId: string, folderName: string) => {
+  const renameFolder = (
+      folderId: string,
+      folderName: string,
+  ) => {
     const name = folderName.trim();
     const current = parseStore(getSnapshot());
 
@@ -146,7 +158,8 @@ export default function useSavedArticles(userId: UserId) {
     if (
         name === "전체 기사" ||
         current.folders.some(
-            (folder) => folder.name === name && folder.id !== folderId,
+            (folder) =>
+                folder.name === name && folder.id !== folderId,
         )
     ) {
       alert("이미 존재하는 폴더 이름입니다.");
@@ -156,7 +169,9 @@ export default function useSavedArticles(userId: UserId) {
     return saveStore({
       ...current,
       folders: current.folders.map((folder) =>
-          folder.id === folderId ? { ...folder, name } : folder,
+          folder.id === folderId
+              ? { ...folder, name }
+              : folder,
       ),
     });
   };
@@ -186,13 +201,19 @@ export default function useSavedArticles(userId: UserId) {
   ) => {
     const current = parseStore(getSnapshot());
 
-    if (!current.articles.some((article) => article.id === articleId)) {
+    if (
+        !current.articles.some(
+            (article) => article.id === articleId,
+        )
+    ) {
       return false;
     }
 
     if (
         folderId !== null &&
-        !current.folders.some((folder) => folder.id === folderId)
+        !current.folders.some(
+            (folder) => folder.id === folderId,
+        )
     ) {
       return false;
     }
@@ -207,6 +228,45 @@ export default function useSavedArticles(userId: UserId) {
     });
   };
 
+  // [추가] 기사 메모 조회
+  const getArticleMemo = (articleId: string) => {
+    return (
+        savedArticles.find(
+            (article) => article.id === articleId,
+        )?.memo ?? ""
+    );
+  };
+
+  // [추가] 기사 메모 저장 및 수정
+  const updateArticleMemo = (
+      articleId: string,
+      memo: string,
+  ) => {
+    const current = parseStore(getSnapshot());
+
+    if (
+        !current.articles.some(
+            (article) => article.id === articleId,
+        )
+    ) {
+      return false;
+    }
+
+    return saveStore({
+      ...current,
+      articles: current.articles.map((article) =>
+          article.id === articleId
+              ? { ...article, memo: memo.trim() }
+              : article,
+      ),
+    });
+  };
+
+  // [추가] 기사 메모 삭제
+  const deleteArticleMemo = (articleId: string) => {
+    return updateArticleMemo(articleId, "");
+  };
+
   return {
     savedArticles,
     folders,
@@ -216,5 +276,8 @@ export default function useSavedArticles(userId: UserId) {
     renameFolder,
     deleteFolder,
     moveSavedArticle,
+    getArticleMemo,
+    updateArticleMemo,
+    deleteArticleMemo,
   };
 }
