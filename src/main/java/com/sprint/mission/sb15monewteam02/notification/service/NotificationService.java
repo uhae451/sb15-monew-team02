@@ -108,6 +108,21 @@ public class NotificationService {
     notificationRepository.save(Notification.forCommentLike(commentAuthorId, commentId, articleId, likerNickname));
   }
 
+  // 내 댓글에 답글이 달리면 부모 댓글 작성자에게 알림을 만든다. 자기 댓글에 단 답글은 알리지 않는다.
+  @Transactional
+  public void createCommentReplyNotification(
+      UUID replyId,
+      UUID articleId,
+      UUID parentAuthorId,
+      UUID replierId,
+      String replierNickname
+  ) {
+    if (parentAuthorId.equals(replierId)) {
+      return;
+    }
+    notificationRepository.save(Notification.forCommentReply(parentAuthorId, replyId, articleId, replierNickname));
+  }
+
   // cursor를 우선 쓰고, 없으면 보조 커서(after)를 쓴다.
   private Instant resolveCursor(String cursor, Instant after) {
     if (!StringUtils.hasText(cursor)) {

@@ -96,6 +96,16 @@ public class Notification {
     return new Notification(userId, content, ResourceType.COMMENT, commentId, articleId);
   }
 
+  // 내가 작성한 댓글에 답글이 달렸을 때의 알림. resourceId는 답글 id다.
+  // articleId는 알림을 눌렀을 때 답글이 달린 기사를 띄우기 위해 저장한다.
+  public static Notification forCommentReply(
+      UUID userId, UUID replyId, UUID articleId, String replierNickname) {
+    requireNonNull(articleId, "articleId");
+    requireText(replierNickname, "replierNickname");
+    String content = replierNickname.strip() + "님이 나의 댓글에 답글을 남겼습니다.";
+    return new Notification(userId, content, ResourceType.COMMENT, replyId, articleId);
+  }
+
   // 알림 확인. 이미 확인한 알림은 처음 확인한 시각을 유지한다.
   public void confirm() {
     if (confirmed) {

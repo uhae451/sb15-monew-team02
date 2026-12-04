@@ -306,6 +306,37 @@ class NotificationServiceTest {
     }
   }
 
+  @Nested
+  class 댓글_답글_알림_생성 {
+
+    @Test
+    void 부모_댓글_작성자에게_답글_알림을_만든다() {
+      UUID replyId = UUID.randomUUID();
+      UUID articleId = UUID.randomUUID();
+      UUID parentAuthorId = UUID.randomUUID();
+      UUID replierId = UUID.randomUUID();
+
+      notificationService.createCommentReplyNotification(replyId, articleId, parentAuthorId, replierId, "홍길동");
+
+      ArgumentCaptor<Notification> saved = ArgumentCaptor.forClass(Notification.class);
+      verify(notificationRepository).save(saved.capture());
+      assertThat(saved.getValue().getUserId()).isEqualTo(parentAuthorId);
+      assertThat(saved.getValue().getContent()).isEqualTo("홍길동님이 나의 댓글에 답글을 남겼습니다.");
+      assertThat(saved.getValue().getResourceType()).isEqualTo(ResourceType.COMMENT);
+      assertThat(saved.getValue().getResourceId()).isEqualTo(replyId);
+      assertThat(saved.getValue().getArticleId()).isEqualTo(articleId);
+    }
+
+    @Test
+    void 자기_댓글에_스스로_답글을_달면_알림을_만들지_않는다() {
+      UUID authorId = UUID.randomUUID();
+
+      notificationService.createCommentReplyNotification(UUID.randomUUID(), UUID.randomUUID(), authorId, authorId, "홍길동");
+
+      verify(notificationRepository, never()).save(any());
+    }
+  }
+
   // 저장된 것처럼 id와 생성 시각을 채운 알림
   private Notification notification(Instant createdAt) {
     Notification notification = Notification.forCommentLike(userId, UUID.randomUUID(), UUID.randomUUID(), "홍길동");
