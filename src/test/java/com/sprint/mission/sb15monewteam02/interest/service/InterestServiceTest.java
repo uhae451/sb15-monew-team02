@@ -1,5 +1,6 @@
 package com.sprint.mission.sb15monewteam02.interest.service;
 
+import com.sprint.mission.sb15monewteam02.common.exception.InterestForbiddenException;
 import com.sprint.mission.sb15monewteam02.common.exception.InterestKeywordEmptyException;
 import com.sprint.mission.sb15monewteam02.common.exception.InterestNameSimilarException;
 import com.sprint.mission.sb15monewteam02.common.exception.InterestNotFoundException;
@@ -47,6 +48,9 @@ class InterestServiceTest {
 
     private InterestService interestService;
 
+    // 요청한 로그인 사용자 (관심사 등록자)
+    private final UUID ownerId = UUID.randomUUID();
+
     @BeforeEach
     void setUp() {
         interestService = new InterestService(interestRepository, subscriptionRepository);
@@ -60,7 +64,7 @@ class InterestServiceTest {
         when(interestRepository.findAll()).thenReturn(List.of(existing));
 
         // when & then
-        assertThatThrownBy(() -> interestService.register("주식시장은", List.of("증시")))
+        assertThatThrownBy(() -> interestService.register("주식시장은", List.of("증시"), ownerId))
                 .isInstanceOf(InterestNameSimilarException.class);
 
         verify(interestRepository, never()).save(any(Interest.class));
@@ -75,10 +79,11 @@ class InterestServiceTest {
         when(interestRepository.save(any(Interest.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         // when
-        Interest result = interestService.register("인공지능", List.of("AI"));
+        Interest result = interestService.register("인공지능", List.of("AI"), ownerId);
 
-        // then
+        // then: 요청한 사용자가 등록자로 기록된다
         assertThat(result.getName()).isEqualTo("인공지능");
+        assertThat(result.getCreatedBy()).isEqualTo(ownerId);
         verify(interestRepository).save(any(Interest.class));
     }
 
@@ -90,7 +95,7 @@ class InterestServiceTest {
         when(interestRepository.findAll()).thenReturn(List.of(existing));
 
         // when & then
-        assertThatThrownBy(() -> interestService.register("ECONOMY", List.of("경제")))
+        assertThatThrownBy(() -> interestService.register("ECONOMY", List.of("경제"), ownerId))
                 .isInstanceOf(InterestNameSimilarException.class);
 
         verify(interestRepository, never()).save(any(Interest.class));
@@ -104,7 +109,7 @@ class InterestServiceTest {
         when(interestRepository.findAll()).thenReturn(List.of(existing));
 
         // when & then
-        assertThatThrownBy(() -> interestService.register("  주식  ", List.of("증시")))
+        assertThatThrownBy(() -> interestService.register("  주식  ", List.of("증시"), ownerId))
                 .isInstanceOf(InterestNameSimilarException.class);
 
         verify(interestRepository, never()).save(any(Interest.class));
@@ -128,7 +133,7 @@ class InterestServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         // when
-        Interest result = interestService.register("  인공지능  ", List.of("AI"));
+        Interest result = interestService.register("  인공지능  ", List.of("AI"), ownerId);
 
         // then
         assertThat(result.getName()).isEqualTo("인공지능");
@@ -142,7 +147,7 @@ class InterestServiceTest {
         when(interestRepository.save(any(Interest.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         // when
-        Interest result = interestService.register("인공지능", List.of("AI"));
+        Interest result = interestService.register("인공지능", List.of("AI"), ownerId);
 
         // then
         assertThat(result.getName()).isEqualTo("인공지능");
@@ -161,7 +166,7 @@ class InterestServiceTest {
         // when & then
         // "인공지능"과 "인공지능학습": 편집 거리 2, 더 긴 길이 6 → 유사도 약 0.67 (< 0.8)
         // 레벤슈타인 검증
-        assertThatCode(() -> interestService.register("인공지능학습", List.of("AI")))
+        assertThatCode(() -> interestService.register("인공지능학습", List.of("AI"), ownerId))
                 .doesNotThrowAnyException();
 
         verify(interestRepository).save(any(Interest.class));
@@ -172,11 +177,11 @@ class InterestServiceTest {
 
         // given
         UUID id = UUID.randomUUID();
-        Interest interest = Interest.create("인공지능", List.of("AI"));
+        Interest interest = Interest.create("인공지능", List.of("AI"), ownerId);
         when(interestRepository.findById(id)).thenReturn(Optional.of(interest));
 
         // when
-        interestService.delete(id);
+        interestService.delete(id, ownerId);
 
         // then: 구독 내역을 먼저 지운 뒤 관심사를 삭제한다
         InOrder inOrder = inOrder(subscriptionRepository, interestRepository);
@@ -192,10 +197,43 @@ class InterestServiceTest {
         when(interestRepository.findById(id)).thenReturn(Optional.empty());
 
         // when & then
-        assertThatThrownBy(() -> interestService.delete(id))
+        assertThatThrownBy(() -> interestService.delete(id, ownerId))
                 .isInstanceOf(InterestNotFoundException.class);
 
         verify(interestRepository, never()).delete(any(Interest.class));
+    }
+
+    @Test
+    void 다른_사용자가_등록한_관심사는_삭제할_수_없다() {
+
+        // given
+        UUID id = UUID.randomUUID();
+        Interest interest = Interest.create("인공지능", List.of("AI"), ownerId);
+        when(interestRepository.findById(id)).thenReturn(Optional.of(interest));
+
+        // when & then
+        assertThatThrownBy(() -> interestService.delete(id, UUID.randomUUID()))
+                .isInstanceOf(InterestForbiddenException.class);
+
+        // 권한이 없으면 구독 내역도 관심사도 지우지 않는다
+        verify(subscriptionRepository, never()).deleteAllByInterestId(any());
+        verify(interestRepository, never()).delete(any(Interest.class));
+    }
+
+    @Test
+    void 등록자가_없는_관심사는_누구나_삭제할_수_있다() {
+
+        // given
+        UUID id = UUID.randomUUID();
+        Interest interest = Interest.create("인공지능", List.of("AI"));
+        when(interestRepository.findById(id)).thenReturn(Optional.of(interest));
+
+        // when
+        interestService.delete(id, UUID.randomUUID());
+
+        // then
+        verify(subscriptionRepository).deleteAllByInterestId(id);
+        verify(interestRepository).delete(interest);
     }
 
 
@@ -204,11 +242,11 @@ class InterestServiceTest {
 
         // given
         UUID id = UUID.randomUUID();
-        Interest interest = Interest.create("인공지능", List.of("AI"));
+        Interest interest = Interest.create("인공지능", List.of("AI"), ownerId);
         when(interestRepository.findById(id)).thenReturn(Optional.of(interest));
 
         // when
-        interestService.updateKeywords(id, List.of("LLM", "딥러닝"));
+        interestService.updateKeywords(id, List.of("LLM", "딥러닝"), ownerId);
 
         // then
         assertThat(interest.getKeywords()).containsExactly("LLM", "딥러닝");
@@ -222,8 +260,24 @@ class InterestServiceTest {
         when(interestRepository.findById(id)).thenReturn(Optional.empty());
 
         // when & then
-        assertThatThrownBy(() -> interestService.updateKeywords(id, List.of("LLM")))
+        assertThatThrownBy(() -> interestService.updateKeywords(id, List.of("LLM"), ownerId))
                 .isInstanceOf(InterestNotFoundException.class);
+    }
+
+    @Test
+    void 다른_사용자가_등록한_관심사는_수정할_수_없다() {
+
+        // given
+        UUID id = UUID.randomUUID();
+        Interest interest = Interest.create("인공지능", List.of("AI"), ownerId);
+        when(interestRepository.findById(id)).thenReturn(Optional.of(interest));
+
+        // when & then
+        assertThatThrownBy(() -> interestService.updateKeywords(id, List.of("LLM"), UUID.randomUUID()))
+                .isInstanceOf(InterestForbiddenException.class);
+
+        // 키워드는 바뀌지 않는다
+        assertThat(interest.getKeywords()).containsExactly("AI");
     }
 
     @Test
@@ -231,11 +285,11 @@ class InterestServiceTest {
 
         // given
         UUID id = UUID.randomUUID();
-        Interest interest = Interest.create("인공지능", List.of("AI"));
+        Interest interest = Interest.create("인공지능", List.of("AI"), ownerId);
         when(interestRepository.findById(id)).thenReturn(Optional.of(interest));
 
         // when & then
-        assertThatThrownBy(() -> interestService.updateKeywords(id, List.of()))
+        assertThatThrownBy(() -> interestService.updateKeywords(id, List.of(), ownerId))
                 .isInstanceOf(InterestKeywordEmptyException.class);
 
         assertThat(interest.getKeywords()).containsExactly("AI");
