@@ -9,9 +9,14 @@ export async function signUp(body: T.SignUpBody): Promise<T.User> {
 }
 
 /* 로그인 */
-export async function login(body: T.LoginBody): Promise<T.User> {
-  const { data } = await http.post<T.User>("/users/login", body);
+export async function login(body: T.LoginBody): Promise<T.AuthResponse> {
+  const { data } = await http.post<T.AuthResponse>("/users/login", body);
   return data;
+}
+
+/* 로그아웃 (서버의 Refresh Token 폐기 + 쿠키 삭제) */
+export async function logout(): Promise<void> {
+  await http.post<void>("/users/logout");
 }
 
 /* 사용자 정보 수정 */

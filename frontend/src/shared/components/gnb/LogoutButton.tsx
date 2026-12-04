@@ -6,7 +6,7 @@ import { useNavigate } from "react-router";
 export default function LogoutButton() {
   const navigate = useNavigate();
   const onClick = async () => {
-    logout();
+    await logout();
     navigate("/login");
     toast.success("로그아웃이 완료되었습니다.");
   };
