@@ -21,6 +21,7 @@ public enum ErrorCode {
   INTEREST_NOT_FOUND("ITR_004", "관심사를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
   DUPLICATE_SUBSCRIPTION("ITR_005", "이미 구독한 관심사입니다.", HttpStatus.CONFLICT),
   SUBSCRIPTION_NOT_FOUND("ITR_006", "구독 내역을 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+  INTEREST_FORBIDDEN("ITR_007", "본인이 등록한 관심사만 수정하거나 삭제할 수 있습니다.", HttpStatus.FORBIDDEN),
  
   DUPLICATE_EMAIL("USR_001","이미 가입된 이메일입니다.",HttpStatus.CONFLICT),
   INVALID_INPUT("CMN_400","입력값이 올바르지 않습니다.",HttpStatus.BAD_REQUEST),
@@ -50,6 +51,10 @@ public enum ErrorCode {
   NEWS_REFRESH_TOO_SOON("ART_004","기사 가져오기는 60초마다 가능합니다.", HttpStatus.TOO_MANY_REQUESTS),
   // 알림(NTF)
   NOTIFICATION_NOT_FOUND("NTF_001", "알림을 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+  // 인증(AUTH)
+  INVALID_TOKEN("AUTH_001", "로그인이 필요합니다.", HttpStatus.UNAUTHORIZED),
+  INVALID_REFRESH_TOKEN("AUTH_002", "로그인이 만료되었습니다. 다시 로그인해 주세요.", HttpStatus.UNAUTHORIZED),
+  ACCESS_DENIED("AUTH_003", "요청 권한이 없습니다.", HttpStatus.FORBIDDEN),
   ;
 
 

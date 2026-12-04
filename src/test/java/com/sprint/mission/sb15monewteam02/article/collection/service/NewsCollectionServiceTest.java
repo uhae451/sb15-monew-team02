@@ -555,7 +555,7 @@ class NewsCollectionServiceTest {
         .saveCollectedArticle(article, interestIds);
   }
 
-  // 60초 이내 재호출 제한 테스트
+  // 60초 이내 재호출 제한 및 남은 대기 시간 테스트
   @Test
   void 동일_사용자의_60초_이내_재호출을_거절한다() {
 
@@ -582,6 +582,13 @@ class NewsCollectionServiceTest {
     assertEquals(
         ErrorCode.NEWS_REFRESH_TOO_SOON,
         exception.getErrorCode()
+    );
+
+    // 남은 대기 시간 메시지 검증
+    assertTrue(
+        exception.getMessage().matches(
+            "기사 가져오기는 60초마다 가능합니다\\. - 남은 시간: ([1-9]|[1-5][0-9]|60)초"
+        )
     );
   }
 

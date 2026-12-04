@@ -259,10 +259,22 @@ public class NewsCollectionService {
           entry -> now - entry.getValue() >= REFRESH_COOLDOWN
       );
 
-      // 동일 사용자의 반복 요청 방지
+// 동일 사용자의 반복 요청 방지 및 남은 대기 시간 계산
       if (lastRefreshAt.containsKey(userId)) {
+
+        long elapsedNanos = now - lastRefreshAt.get(userId);
+
+        long remainingNanos = REFRESH_COOLDOWN - elapsedNanos;
+
+        long remainingSeconds = (long) Math.ceil(
+            remainingNanos / 1_000_000_000.0
+        );
+
         throw new BusinessException(
-            ErrorCode.NEWS_REFRESH_TOO_SOON);
+            ErrorCode.NEWS_REFRESH_TOO_SOON,
+            "기사 가져오기는 60초마다 가능합니다. - 남은 시간: "
+                + remainingSeconds + "초"
+        );
       }
 
       // 수집 시작 시간 기록

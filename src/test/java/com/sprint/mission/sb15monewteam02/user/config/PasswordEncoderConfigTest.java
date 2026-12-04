@@ -3,11 +3,15 @@ package com.sprint.mission.sb15monewteam02.user.config;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import com.sprint.mission.sb15monewteam02.user.security.JwtProvider;
+import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -62,9 +66,16 @@ class PasswordEncoderConfigTest {
         void registeredByComponentScan() {
             // 위 테스트들은 new로 직접 만들어서 어노테이션이 빠져도 통과한다.
             // 앱처럼 패키지를 스캔해야 @Configuration·@Bean이 빠졌을 때 실패한다 (DB 없이 실행 가능)
-            try (AnnotationConfigApplicationContext context =
-                         new AnnotationConfigApplicationContext("com.sprint.mission.sb15monewteam02.user.config")) {
+            // 같은 패키지의 JwtConfig(#70)도 함께 스캔되므로, 앱처럼 "30m" → Duration 변환기와 jwt.secret 값을 넣어 준다
+            try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+                context.getBeanFactory().setConversionService(ApplicationConversionService.getSharedInstance());
+                context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("test",
+                        Map.of("jwt.secret", "test-jwt-secret-key-must-be-at-least-32-bytes")));
+                context.scan("com.sprint.mission.sb15monewteam02.user.config");
+                context.refresh();
+
                 assertThat(context.getBean(PasswordEncoder.class)).isInstanceOf(BCryptPasswordEncoder.class);
+                assertThat(context.getBean(JwtProvider.class)).isNotNull();
             }
         }
     }
