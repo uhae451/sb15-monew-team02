@@ -9,6 +9,7 @@ export const ROUTES = {
   ARTICLES: "/articles",
   ACTIVITIES: "/activities",
   INTERESTS: "/interests",
+  MYPAGE: "/mypage",
 } as const;
 
 export const activitiesPath = (tab: ActivitiesTab = DEFAULT_ACTIVITIES_TAB) =>

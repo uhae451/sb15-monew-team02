@@ -7,9 +7,19 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 public interface InterestRepository extends JpaRepository<Interest, UUID>, InterestRepositoryCustom {
+
+    // 생성자 조건은 구독 여부와 독립적이며, createdBy가 null인 기존 데이터는 일치하지 않는다.
+    @Query("""
+            SELECT DISTINCT i FROM Interest i
+            LEFT JOIN FETCH i.keywords
+            WHERE i.createdBy = :userId
+            ORDER BY i.name ASC
+            """)
+    List<Interest> findAllByCreatedByOrderByNameAsc(@Param("userId") UUID userId);
 
     // 구독자 수를 DB에서 직접 +1 (엔티티를 읽고 더해서 저장하면 동시 요청 시 값이 덮어써질 수 있음)
     @Modifying(flushAutomatically = true, clearAutomatically = true)

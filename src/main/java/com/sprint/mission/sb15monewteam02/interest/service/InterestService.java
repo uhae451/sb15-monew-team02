@@ -2,6 +2,7 @@ package com.sprint.mission.sb15monewteam02.interest.service;
 
 import com.sprint.mission.sb15monewteam02.common.exception.InterestNameSimilarException;
 import com.sprint.mission.sb15monewteam02.common.exception.InterestNotFoundException;
+import com.sprint.mission.sb15monewteam02.common.exception.InvalidTokenException;
 import com.sprint.mission.sb15monewteam02.interest.dto.GetInterestResponse;
 import com.sprint.mission.sb15monewteam02.interest.dto.InterestDto;
 import com.sprint.mission.sb15monewteam02.interest.entity.Interest;
@@ -48,6 +49,18 @@ public class InterestService {
         // 구독 내역이 관심사를 FK로 참조하므로 먼저 삭제
         subscriptionRepository.deleteAllByInterestId(id);
         interestRepository.delete(interest);
+    }
+
+    @Transactional(readOnly = true)
+    public List<InterestDto> getCreatedInterests(UUID userId) {
+        if (userId == null) {
+            throw new InvalidTokenException();
+        }
+        List<Interest> created = interestRepository.findAllByCreatedByOrderByNameAsc(userId);
+        Set<UUID> subscribedIds = findSubscribedInterestIds(userId, created);
+        return created.stream()
+                .map(interest -> InterestDto.from(interest, subscribedIds.contains(interest.getId())))
+                .toList();
     }
 
     @Transactional(readOnly = true)

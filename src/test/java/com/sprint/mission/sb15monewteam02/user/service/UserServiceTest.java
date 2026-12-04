@@ -32,6 +32,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -404,6 +406,33 @@ class UserServiceTest {
             ArgumentCaptor<UserHardDeletedEvent> captor = ArgumentCaptor.forClass(UserHardDeletedEvent.class);
             then(eventPublisher).should().publishEvent(captor.capture());
             assertThat(captor.getValue().userId()).isEqualTo(userId);
+        }
+
+        @Test
+        @DisplayName("FK 정리 이벤트를 사용자 삭제 예약 전에 발행한다")
+        void publishesCleanupEventBeforeSchedulingUserDelete() {
+            User user = new User("test@example.com", "테스터", "password123");
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            userService.hardDelete(userId);
+
+            var order = inOrder(eventPublisher, userRepository, refreshTokenRepository);
+            order.verify(eventPublisher).publishEvent(new UserHardDeletedEvent(userId));
+            order.verify(userRepository).delete(user);
+            order.verify(refreshTokenRepository).deleteAllByUserId(userId);
+        }
+
+        @Test
+        @DisplayName("동기 FK 정리가 실패하면 사용자 삭제를 예약하지 않는다")
+        void cleanupFailureStopsUserDeletion() {
+            User user = new User("test@example.com", "테스터", "password123");
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+            var failure = new IllegalStateException("bookmark cleanup failed");
+            willThrow(failure).given(eventPublisher).publishEvent(new UserHardDeletedEvent(userId));
+
+            assertThatThrownBy(() -> userService.hardDelete(userId)).isSameAs(failure);
+            then(userRepository).should(never()).delete(any());
+            then(refreshTokenRepository).should(never()).deleteAllByUserId(any());
         }
 
         @Test
