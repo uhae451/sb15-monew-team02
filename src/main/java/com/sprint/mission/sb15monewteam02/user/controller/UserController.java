@@ -26,7 +26,7 @@ public class UserController {
     private final JwtProvider jwtProvider;
     private final UserService userService;
 
-    // HTTPS에서만 쿠키 전송. HTTP로만 띄우는 환경이면 JWT_COOKIE_SECURE=false 로 끈다
+    // HTTPS에서만 쿠키 전송. HTTP로만 띄우는 환경이면 JWT_COOKIESECURE=false 로 끈다
     @Value("${jwt.cookie-secure:true}")
     private boolean cookieSecure;
 
