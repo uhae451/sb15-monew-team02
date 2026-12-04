@@ -1,11 +1,13 @@
 package com.sprint.mission.sb15monewteam02.bookmark.repository;
 
 import com.sprint.mission.sb15monewteam02.bookmark.entity.SavedArticle;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -22,6 +24,11 @@ public interface SavedArticleRepository extends JpaRepository<SavedArticle, UUID
   Optional<SavedArticle> findByIdAndUserId(UUID id, UUID userId);
 
   Optional<SavedArticle> findByUserIdAndArticleId(UUID userId, UUID articleId);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select s from SavedArticle s where s.user.id = :userId and s.article.id = :articleId")
+  Optional<SavedArticle> findForUpdateByUserIdAndArticleId(
+      @Param("userId") UUID userId, @Param("articleId") UUID articleId);
 
   boolean existsByIdAndUserId(UUID id, UUID userId);
 

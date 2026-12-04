@@ -60,7 +60,7 @@ public class BookmarkFolder {
     return userId != null && userId.equals(user.getId());
   }
 
-  private static String validateName(String name) {
+  public static String validateName(String name) {
     if (name == null || name.isBlank()) {
       throw new IllegalArgumentException("name is required");
     }

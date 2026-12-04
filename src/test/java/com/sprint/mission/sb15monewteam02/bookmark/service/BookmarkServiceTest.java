@@ -5,6 +5,7 @@ import com.sprint.mission.sb15monewteam02.article.repository.ArticleRepository;
 import com.sprint.mission.sb15monewteam02.article.repository.ArticleViewRepository;
 import com.sprint.mission.sb15monewteam02.bookmark.entity.BookmarkFolder;
 import com.sprint.mission.sb15monewteam02.bookmark.entity.SavedArticle;
+import com.sprint.mission.sb15monewteam02.bookmark.repository.BookmarkFolderRepository;
 import com.sprint.mission.sb15monewteam02.bookmark.repository.SavedArticleRepository;
 import com.sprint.mission.sb15monewteam02.common.exception.BusinessException;
 import com.sprint.mission.sb15monewteam02.common.exception.ErrorCode;
@@ -45,6 +46,7 @@ class BookmarkServiceTest {
   @Mock private UserRepository users;
   @Mock private ArticleRepository articles;
   @Mock private ArticleViewRepository views;
+  @Mock private BookmarkFolderRepository folders;
   @Mock private PlatformTransactionManager transactions;
 
   private BookmarkService service;
@@ -55,7 +57,7 @@ class BookmarkServiceTest {
 
   @BeforeEach
   void setUp() {
-    service = new BookmarkService(savedArticles, users, articles, views, transactions);
+    service = new BookmarkService(savedArticles, users, articles, views, folders, transactions);
     userId = UUID.randomUUID();
     articleId = UUID.randomUUID();
     owner = new User("owner@example.com", "owner", "password");

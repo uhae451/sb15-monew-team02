@@ -3,8 +3,11 @@ package com.sprint.mission.sb15monewteam02.bookmark.service;
 import com.sprint.mission.sb15monewteam02.article.entity.Article;
 import com.sprint.mission.sb15monewteam02.article.repository.ArticleRepository;
 import com.sprint.mission.sb15monewteam02.article.repository.ArticleViewRepository;
+import com.sprint.mission.sb15monewteam02.bookmark.dto.BookmarkFolderResponse;
 import com.sprint.mission.sb15monewteam02.bookmark.dto.SavedArticleResponse;
+import com.sprint.mission.sb15monewteam02.bookmark.entity.BookmarkFolder;
 import com.sprint.mission.sb15monewteam02.bookmark.entity.SavedArticle;
+import com.sprint.mission.sb15monewteam02.bookmark.repository.BookmarkFolderRepository;
 import com.sprint.mission.sb15monewteam02.bookmark.repository.SavedArticleRepository;
 import com.sprint.mission.sb15monewteam02.common.exception.BusinessException;
 import com.sprint.mission.sb15monewteam02.common.exception.ErrorCode;
@@ -30,6 +33,7 @@ public class BookmarkService {
   private final UserRepository userRepository;
   private final ArticleRepository articleRepository;
   private final ArticleViewRepository articleViewRepository;
+  private final BookmarkFolderRepository bookmarkFolderRepository;
   private final TransactionTemplate saveTransaction;
   private final TransactionTemplate recoveryTransaction;
 
@@ -38,11 +42,13 @@ public class BookmarkService {
       UserRepository userRepository,
       ArticleRepository articleRepository,
       ArticleViewRepository articleViewRepository,
+      BookmarkFolderRepository bookmarkFolderRepository,
       PlatformTransactionManager transactionManager) {
     this.savedArticleRepository = savedArticleRepository;
     this.userRepository = userRepository;
     this.articleRepository = articleRepository;
     this.articleViewRepository = articleViewRepository;
+    this.bookmarkFolderRepository = bookmarkFolderRepository;
     this.saveTransaction = new TransactionTemplate(transactionManager);
     this.saveTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     this.recoveryTransaction = new TransactionTemplate(transactionManager);
@@ -69,7 +75,7 @@ public class BookmarkService {
         return response(saved, userId);
       });
     } catch (DataIntegrityViolationException failure) {
-      if (!isDuplicateSave(failure)) throw failure;
+      if (!isUniqueViolation(failure, "uk_saved_articles_user_article")) throw failure;
 
       // UNIQUE 위반으로 실패한 트랜잭션과 영속성 컨텍스트는 재사용하지 않는다.
       // execute가 롤백을 마친 후 새 트랜잭션에서 먼저 커밋된 저장 내역을 읽는다.
@@ -112,6 +118,90 @@ public class BookmarkService {
     return savedArticleRepository.existsByUserIdAndArticleId(userId, articleId);
   }
 
+  public List<BookmarkFolderResponse> getFolders(UUID userId) {
+    findActiveUser(userId);
+    return bookmarkFolderRepository.findAllWithArticleCountByUserId(userId);
+  }
+
+  @Transactional
+  public BookmarkFolderResponse createFolder(UUID userId, String name) {
+    User user = findActiveUser(userId);
+    String normalized = validateFolderName(name);
+    if (bookmarkFolderRepository.existsByUserIdAndName(userId, normalized)) {
+      throw new BusinessException(ErrorCode.DUPLICATE_BOOKMARK_FOLDER);
+    }
+    try {
+      BookmarkFolder folder = bookmarkFolderRepository.saveAndFlush(new BookmarkFolder(user, normalized));
+      return BookmarkFolderResponse.from(folder, 0);
+    } catch (DataIntegrityViolationException failure) {
+      throw folderWriteFailure(failure);
+    }
+  }
+
+  @Transactional
+  public BookmarkFolderResponse renameFolder(UUID userId, UUID folderId, String name) {
+    validateIds(userId, folderId);
+    findActiveUser(userId);
+    String normalized = validateFolderName(name);
+    BookmarkFolder folder = findOwnedFolderForUpdate(userId, folderId);
+    if (bookmarkFolderRepository.existsByUserIdAndNameAndIdNot(userId, normalized, folderId)) {
+      throw new BusinessException(ErrorCode.DUPLICATE_BOOKMARK_FOLDER);
+    }
+    folder.rename(normalized);
+    try {
+      bookmarkFolderRepository.flush();
+    } catch (DataIntegrityViolationException failure) {
+      throw folderWriteFailure(failure);
+    }
+    long count = savedArticleRepository.countByUserIdAndFolderId(userId, folderId);
+    return BookmarkFolderResponse.from(folder, count);
+  }
+
+  @Transactional
+  public void deleteFolder(UUID userId, UUID folderId) {
+    validateIds(userId, folderId);
+    findActiveUser(userId);
+    findOwnedFolderForUpdate(userId, folderId);
+    // 벌크 분류 해제 후 영속성 컨텍스트가 비워져도 DB 잠금은 커밋까지 유지된다.
+    savedArticleRepository.clearFolderByUserIdAndFolderId(userId, folderId);
+    if (bookmarkFolderRepository.deleteByIdAndUserId(folderId, userId) == 0) {
+      throw new BusinessException(ErrorCode.BOOKMARK_FOLDER_NOT_FOUND);
+    }
+  }
+
+  @Transactional
+  public SavedArticleResponse moveSavedArticle(UUID userId, UUID articleId, UUID folderId) {
+    validateIds(userId, articleId);
+    findActiveUser(userId);
+    // 폴더 -> 저장 기사 순서로 잠근다. null은 대상 폴더 없이 분류만 해제한다.
+    BookmarkFolder folder = folderId == null ? null : findOwnedFolderForUpdate(userId, folderId);
+    SavedArticle saved = savedArticleRepository.findForUpdateByUserIdAndArticleId(userId, articleId)
+        .orElseThrow(() -> new BusinessException(ErrorCode.SAVED_ARTICLE_NOT_FOUND));
+    saved.moveToFolder(folder);
+    return response(saved, userId);
+  }
+
+  private BookmarkFolder findOwnedFolderForUpdate(UUID userId, UUID folderId) {
+    // 다른 사용자의 폴더도 없는 폴더와 동일하게 처리하여 존재 여부를 노출하지 않는다.
+    return bookmarkFolderRepository.findForUpdateByIdAndUserId(folderId, userId)
+        .orElseThrow(() -> new BusinessException(ErrorCode.BOOKMARK_FOLDER_NOT_FOUND));
+  }
+
+  private static String validateFolderName(String name) {
+    try {
+      return BookmarkFolder.validateName(name);
+    } catch (IllegalArgumentException invalid) {
+      throw new BusinessException(ErrorCode.INVALID_INPUT);
+    }
+  }
+
+  private static RuntimeException folderWriteFailure(DataIntegrityViolationException failure) {
+    if (isUniqueViolation(failure, "uk_bookmark_folders_user_name")) {
+      return new BusinessException(ErrorCode.DUPLICATE_BOOKMARK_FOLDER);
+    }
+    return failure;
+  }
+
   private SavedArticleResponse response(SavedArticle saved, UUID userId) {
     boolean viewed = articleViewRepository.existsByArticleIdAndUserId(saved.getArticle().getId(), userId);
     return SavedArticleResponse.from(saved, viewed);
@@ -129,18 +219,18 @@ public class BookmarkService {
         .orElseThrow(() -> new BusinessException(ErrorCode.ARTICLE_NOT_FOUND));
   }
 
-  private static void validateIds(UUID userId, UUID articleId) {
+  private static void validateIds(UUID userId, UUID resourceId) {
     if (userId == null) throw new BusinessException(ErrorCode.INVALID_TOKEN);
-    if (articleId == null) throw new BusinessException(ErrorCode.INVALID_INPUT);
+    if (resourceId == null) throw new BusinessException(ErrorCode.INVALID_INPUT);
   }
 
-  private static boolean isDuplicateSave(DataIntegrityViolationException failure) {
+  private static boolean isUniqueViolation(DataIntegrityViolationException failure, String expectedConstraint) {
     for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
       if (cause instanceof ConstraintViolationException violation) {
         String constraint = violation.getConstraintName();
-        // FK·CHECK·PK 오류는 멱등 성공으로 취급하지 않는다.
+        // 지정한 UNIQUE 제약 위반만 분류하고 FK·CHECK·PK 오류는 그대로 전파한다.
         return "23505".equals(violation.getSQLState()) && constraint != null
-            && constraint.toLowerCase(Locale.ROOT).contains("uk_saved_articles_user_article");
+            && constraint.toLowerCase(Locale.ROOT).contains(expectedConstraint);
       }
     }
     return false;
