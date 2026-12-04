@@ -517,16 +517,50 @@ export default function ArticlesPage() {
 
     } catch (error) {
       const axiosError = error as AxiosError<ApiErrorResponse>;
+      const errorData = axiosError.response?.data;
 
+      // 기사 재요청 제한 알림만 별도로 처리
+      if (errorData?.code === "ART_004") {
+        const match = errorData.message.match(/남은 시간: (\d+)초/);
+
+        if (match) {
+          const toastId = `article-refresh-cooldown-${userId}`;
+
+          const content = (
+              <div className="text-center">
+                <div>기사 가져오기는 60초마다 가능합니다.</div>
+
+                <div className="mt-1 text-lg font-bold">
+                  남은 대기 시간: {match[1]}초
+                </div>
+              </div>
+          );
+
+          // 기존 알림이 있으면 내용만 갱신
+          if (toast.isActive(toastId)) {
+            toast.update(toastId, {
+              render: content,
+            });
+          } else {
+            toast.error(content, {
+              toastId: toastId,
+            });
+          }
+
+          return;
+        }
+      }
+
+      // 나머지 오류 메시지는 기존 방식 유지
       toast.error(
-          axiosError.response?.data?.message ||
+          errorData?.message ||
           "기사 수집 중 오류가 발생했습니다.",
       );
 
     } finally {
       setIsRefreshing(false);
     }
-  };
+  }; // 누락된 부분 추가
 
   const handleRestoreArticle = async (data: RestoreArticlesParams) => {
     try {

@@ -115,6 +115,30 @@ class GlobalExceptionHandlerTest {
         .andExpect(jsonPath("$.message").value(ErrorCode.RESOURCE_NOT_FOUND.getMessage()));
   }
 
+  @Test
+  @DisplayName("기사 재요청 제한 시 남은 대기 시간을 반환한다")
+  void handlesNewsRefreshTooSoon() throws Exception {
+
+    mockMvc.perform(get("/test/news-refresh"))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("ART_004"))
+        .andExpect(jsonPath("$.message").value(
+            "기사 가져오기는 60초마다 가능합니다. 남은 시간: 37초"
+        ));
+  }
+
+  @Test
+  @DisplayName("다른 예외는 기존 ErrorCode 메시지를 유지한다")
+  void preservesOtherErrorMessages() throws Exception {
+
+    mockMvc.perform(get("/test/custom-business"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("CMT_001"))
+        .andExpect(jsonPath("$.message").value(
+            ErrorCode.COMMENT_NOT_FOUND.getMessage()
+        ));
+  }
+
   @RestController
   @Validated
   static class DummyController {
@@ -139,6 +163,24 @@ class GlobalExceptionHandlerTest {
     @GetMapping("/test/unexpected")
     void unexpected() {
       throw new IllegalStateException("unexpected error");
+    }
+
+    // 기사 재요청 제한 예외 테스트
+    @GetMapping("/test/news-refresh")
+    void throwNewsRefreshTooSoon() {
+      throw new BusinessException(
+          ErrorCode.NEWS_REFRESH_TOO_SOON,
+          "기사 가져오기는 60초마다 가능합니다. - 남은 시간: 37초"
+      );
+    }
+
+    // 기존 예외 메시지 유지 테스트
+    @GetMapping("/test/custom-business")
+    void throwCustomBusiness() {
+      throw new BusinessException(
+          ErrorCode.COMMENT_NOT_FOUND,
+          "변경된 메시지"
+      );
     }
   }
 
