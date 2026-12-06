@@ -14,5 +14,6 @@ class ResourceTypeTest {
   void JSON으로_바꾸면_소문자_값이_된다() {
     assertThat(jsonMapper.writeValueAsString(ResourceType.INTEREST)).isEqualTo("\"interest\"");
     assertThat(jsonMapper.writeValueAsString(ResourceType.COMMENT)).isEqualTo("\"comment\"");
+    assertThat(jsonMapper.writeValueAsString(ResourceType.LOUNGE_POST)).isEqualTo("\"lounge_post\"");
   }
 }
