@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 class GlobalExceptionHandlerTest {
 
@@ -139,9 +140,25 @@ class GlobalExceptionHandlerTest {
         ));
   }
 
+  @Test
+  @DisplayName("업로드 크기 제한(multipart 설정)을 넘으면 500이 아닌 413과 CMN_007을 반환한다 (#86)")
+  void handlesMaxUploadSizeExceeded() throws Exception {
+    mockMvc.perform(get("/test/upload-too-large"))
+        .andExpect(status().is(413))
+        .andExpect(jsonPath("$.length()").value(2))
+        .andExpect(jsonPath("$.code").value(ErrorCode.FILE_TOO_LARGE.getCode()))
+        .andExpect(jsonPath("$.message").value(ErrorCode.FILE_TOO_LARGE.getMessage()));
+  }
+
   @RestController
   @Validated
   static class DummyController {
+
+    // 실제로는 컨트롤러에 오기 전 multipart 해석 단계에서 발생한다 (#86)
+    @GetMapping("/test/upload-too-large")
+    void uploadTooLarge() {
+      throw new MaxUploadSizeExceededException(5L * 1024 * 1024);
+    }
 
     @GetMapping("/test/business")
     void throwBusiness() {
