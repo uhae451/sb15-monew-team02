@@ -56,6 +56,10 @@ public class PostComment {
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
 
+  // 작성자가 내용을 고친 시각 (고친 적 없으면 null)
+  @Column(name = "edited_at")
+  private Instant editedAt;
+
   private PostComment(LoungePost post, UUID parentId, UUID userId, String content) {
     this.post = post;
     this.parentId = parentId;
@@ -81,6 +85,15 @@ public class PostComment {
     if (post == null || userId == null) {
       throw new IllegalArgumentException("post and userId are required");
     }
+    return new PostComment(post, parentId, userId, requireContent(content));
+  }
+
+  public void edit(String content) {
+    this.content = requireContent(content);
+    this.editedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+  }
+
+  private static String requireContent(String content) {
     if (content == null || content.isBlank()) {
       throw new IllegalArgumentException("content is required");
     }
@@ -88,7 +101,7 @@ public class PostComment {
     if (stripped.length() > MAX_CONTENT_LENGTH) {
       throw new IllegalArgumentException("content is too long");
     }
-    return new PostComment(post, parentId, userId, stripped);
+    return stripped;
   }
 
   public boolean isReply() {

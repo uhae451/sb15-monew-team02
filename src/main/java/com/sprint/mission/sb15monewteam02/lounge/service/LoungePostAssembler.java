@@ -50,7 +50,7 @@ public class LoungePostAssembler {
         post.getId(), post.getTitle(), post.getContent(), authors.apply(post.getUserId()),
         LoungeArticleResponse.from(post.getArticle()), lounges.getOrDefault(post.getId(), List.of()),
         post.getLikeCount(), post.getCommentCount(), liked.contains(post.getId()),
-        withPoll.contains(post.getId()), null, post.getCreatedAt())).toList();
+        withPoll.contains(post.getId()), null, post.getCreatedAt(), post.getEditedAt())).toList();
   }
 
   // 투표 목록: 글마다 투표 결과까지 채운다(한 페이지 10개 안팎).
@@ -71,7 +71,7 @@ public class LoungePostAssembler {
   private static LoungePostResponse withPoll(LoungePostResponse base, PollResponse poll) {
     return new LoungePostResponse(base.id(), base.title(), base.content(), base.author(), base.article(),
         base.lounges(), base.likeCount(), base.commentCount(), base.likedByMe(), poll != null, poll,
-        base.createdAt());
+        base.createdAt(), base.editedAt());
   }
 
   public PollResponse toPollResponse(LoungePoll poll, UUID userId, Instant now) {

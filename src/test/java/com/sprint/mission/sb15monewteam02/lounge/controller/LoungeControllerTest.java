@@ -1,5 +1,8 @@
 package com.sprint.mission.sb15monewteam02.lounge.controller;
 
+import com.sprint.mission.sb15monewteam02.lounge.dto.PostCommentUpdateRequest;
+import com.sprint.mission.sb15monewteam02.lounge.dto.LoungePostUpdateRequest;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -86,7 +89,7 @@ class LoungeControllerTest {
     UUID articleId = UUID.randomUUID();
     UUID loungeId = UUID.randomUUID();
     when(loungePostService.create(eq(userId), any(LoungePostCreateRequest.class))).thenReturn(
-        new LoungePostResponse(UUID.randomUUID(), "제목", "내용", null, null, List.of(), 0, 0, false, false, null, null));
+        new LoungePostResponse(UUID.randomUUID(), "제목", "내용", null, null, List.of(), 0, 0, false, false, null, null, null));
 
     mvc.perform(post("/api/lounge-posts").header(HttpHeaders.AUTHORIZATION, TOKEN)
             .contentType(MediaType.APPLICATION_JSON)
@@ -169,5 +172,24 @@ class LoungeControllerTest {
   void 전체_라운지_목록은_한_번에_60개까지다() throws Exception {
     mvc.perform(get("/api/lounges").param("size", "61").header(HttpHeaders.AUTHORIZATION, TOKEN))
         .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void 글과_댓글_수정은_토큰의_사용자로_요청하고_빈_내용이면_400이다() throws Exception {
+    UUID postId = UUID.randomUUID();
+    UUID commentId = UUID.randomUUID();
+
+    mvc.perform(patch("/api/lounge-posts/{postId}", postId).header(HttpHeaders.AUTHORIZATION, TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"새 제목\",\"content\":\"새 내용\"}"))
+        .andExpect(status().isOk());
+    mvc.perform(patch("/api/lounge-posts/comments/{commentId}", commentId).header(HttpHeaders.AUTHORIZATION, TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"새 댓글\"}"))
+        .andExpect(status().isOk());
+    mvc.perform(patch("/api/lounge-posts/comments/{commentId}", commentId).header(HttpHeaders.AUTHORIZATION, TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\" \"}"))
+        .andExpect(status().isBadRequest());
+
+    verify(loungePostService).update(postId, userId, new LoungePostUpdateRequest("새 제목", "새 내용"));
+    verify(postCommentService).update(commentId, userId, new PostCommentUpdateRequest("새 댓글"));
   }
 }

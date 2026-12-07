@@ -1,5 +1,6 @@
 package com.sprint.mission.sb15monewteam02.lounge.service;
 
+import com.sprint.mission.sb15monewteam02.lounge.dto.PostCommentUpdateRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -154,5 +155,33 @@ class PostInteractionServiceTest extends LoungeTestSupport {
     PollResponse result = pollService.vote(postId, options.get(1), author);
 
     assertThat(result.split()).isTrue();
+  }
+
+  @Test
+  void 작성자만_댓글과_답글을_고칠_수_있고_고친_내용이_목록에_보인다() {
+    PostCommentResponse comment = postCommentService.create(postId, reader, new PostCommentCreateRequest("댓글", null));
+    PostCommentResponse reply = postCommentService.create(postId, author, new PostCommentCreateRequest("답글", comment.id()));
+
+    assertThatThrownBy(() -> postCommentService.update(comment.id(), author, new PostCommentUpdateRequest("남의 댓글")))
+        .isInstanceOf(BusinessException.class);
+
+    PostCommentResponse edited = postCommentService.update(comment.id(), reader, new PostCommentUpdateRequest("고친\n댓글"));
+    postCommentService.update(reply.id(), author, new PostCommentUpdateRequest("고친 답글"));
+
+    assertThat(edited.content()).isEqualTo("고친\n댓글");
+    assertThat(edited.editedAt()).isNotNull();
+    flushAndClear();
+    assertThat(postCommentService.getComments(postId)).extracting(PostCommentResponse::content)
+        .containsExactly("고친\n댓글", "고친 답글");
+    assertThat(reload(LoungePost.class, postId).getCommentCount()).isEqualTo(2);
+  }
+
+  @Test
+  void 지운_댓글은_고칠_수_없다() {
+    PostCommentResponse comment = postCommentService.create(postId, reader, new PostCommentCreateRequest("댓글", null));
+    postCommentService.delete(comment.id(), reader);
+
+    assertThatThrownBy(() -> postCommentService.update(comment.id(), reader, new PostCommentUpdateRequest("고침")))
+        .isInstanceOf(BusinessException.class);
   }
 }
