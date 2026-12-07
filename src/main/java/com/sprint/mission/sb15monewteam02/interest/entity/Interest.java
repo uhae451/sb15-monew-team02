@@ -73,9 +73,13 @@ public class Interest {
 
     // 수정·삭제 권한 검증: 등록자가 있으면 본인만 가능, 등록자가 없으면 누구나 가능
     public void validateModifiableBy(UUID requestUserId) {
-        if (createdBy != null && !Objects.equals(createdBy, requestUserId)) {
+        if (!isModifiableBy(requestUserId)) {
             throw new InterestForbiddenException();
         }
+    }
+
+    public boolean isModifiableBy(UUID requestUserId) {
+        return createdBy == null || Objects.equals(createdBy, requestUserId);
     }
 
     // 관심사 수정
