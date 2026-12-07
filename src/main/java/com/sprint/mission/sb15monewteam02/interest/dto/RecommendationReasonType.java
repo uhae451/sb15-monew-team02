@@ -15,5 +15,7 @@ public enum RecommendationReasonType {
     // 구독 중인 주제의 하위 세부 키워드 확장
     CHILD_KEYWORD,
     // 공통 상위 분류를 공유하는 동위/형제 키워드 확장
-    SIBLING_KEYWORD
+    SIBLING_KEYWORD,
+    // 구독 시드가 없거나 연관 후보가 부족할 때 온톨로지 전체에서 탐색한 관심사 추천
+    EXPLORE
 }

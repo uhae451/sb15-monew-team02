@@ -84,3 +84,72 @@ export type UpdateInterestBody = {
 
 /* 관심사 정보 수정 - 응답 */
 export type UpdateInterestResponse = InterestListItem;
+
+/* 온톨로지 추천 사유 유형 */
+export type RecommendationReasonType =
+  | "CROSS_INTERSECTION"
+  | "CROSS_RELATION"
+  | "CHILD_TOPIC"
+  | "SIBLING_TOPIC"
+  | "PARENT_TOPIC"
+  | "CHILD_KEYWORD"
+  | "SIBLING_KEYWORD"
+  | "EXPLORE";
+
+/* 온톨로지 추천 관심사 항목 */
+export type RecommendedInterestItem = {
+  recommendationKey: string;
+  nodeId: string;
+  name: string;
+  suggestedKeywords: string[];
+  existsInDb: boolean;
+  existingInterestId: InterestId | null;
+  reasonType: RecommendationReasonType;
+  seedNames: string[];
+  depth: number;
+  score: number;
+};
+
+/* 온톨로지 추천 키워드 항목 */
+export type RecommendedKeywordItem = {
+  recommendationKey: string;
+  nodeId: string;
+  targetInterestName: string;
+  targetInterestId: InterestId | null;
+  targetSubscribedByMe: boolean;
+  keyword: string;
+  reasonType: RecommendationReasonType;
+  seedNames: string[];
+  depth: number;
+  score: number;
+};
+
+/* 맞춤 관심사·키워드 추천 조회 파라미터 */
+export type GetInterestRecommendationsParams = {
+  maxDepth?: number;
+  interestLimit?: number;
+  keywordLimit?: number;
+  includeFallback?: boolean;
+};
+
+/* 맞춤 관심사·키워드 추천 조회 - 응답 */
+export type InterestRecommendationResponse = {
+  recommendedInterests: RecommendedInterestItem[];
+  recommendedKeywords: RecommendedKeywordItem[];
+};
+
+/* 추천 관심사 수락(구독 또는 지연 생성 후 구독) 요청 */
+export type AcceptRecommendationBody = {
+  interestName: string;
+  keywords: string[];
+};
+
+/* 추천 관심사 수락 - 응답 */
+export type AcceptRecommendationResponse = {
+  interest: InterestListItem;
+  subscription: SubscriptionInterestResponse;
+  createdNewInterest: boolean;
+  newlySubscribed: boolean;
+  addedKeywords: string[];
+};
+

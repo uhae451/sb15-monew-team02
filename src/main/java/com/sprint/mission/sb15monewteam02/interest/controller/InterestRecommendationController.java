@@ -44,11 +44,13 @@ public class InterestRecommendationController {
             @RequestHeader(REQUEST_USER_HEADER) UUID userId,
             @RequestParam(defaultValue = "3") @Min(1) @Max(3) int maxDepth,
             @RequestParam(defaultValue = "10") @Min(1) @Max(50) int interestLimit,
-            @RequestParam(defaultValue = "15") @Min(1) @Max(50) int keywordLimit
+            @RequestParam(defaultValue = "15") @Min(1) @Max(50) int keywordLimit,
+            @RequestParam(defaultValue = "false") boolean includeFallback
     ) {
-        return ResponseEntity.ok(
-                recommendationService.getRecommendations(userId, maxDepth, interestLimit, keywordLimit)
-        );
+        InterestRecommendationResponse response = includeFallback
+                ? recommendationService.getRecommendations(userId, maxDepth, interestLimit, keywordLimit, true)
+                : recommendationService.getRecommendations(userId, maxDepth, interestLimit, keywordLimit);
+        return ResponseEntity.ok(response);
     }
 
     @Operation(

@@ -4,11 +4,14 @@ import SearchBar from "@/shared/components/SearchBar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import SelectBox from "@/shared/components/SelectBox";
 import InterestCard from "@/features/interests/components/InterestCard";
+import RecommendedInterestCard from "@/features/interests/components/RecommendedInterestCard";
 import SubscribedInterestCard from "@/features/interests/components/SubscribedInterestCard";
 import { useAuthInfo } from "@/features/auth/hooks/useAuthInfo";
 import {
+  acceptInterestRecommendation,
   addInterest,
   deleteInterestSubscription,
+  getInterestRecommendations,
   getInterests,
   getSubscribedInterests,
   subscribeInterest,
@@ -18,6 +21,7 @@ import type {
   AddInterestBody,
   InterestListItem,
   InterestOrderBy,
+  RecommendedInterestItem,
   SubscribedInterestItem,
 } from "@/api/interests/types";
 import type { SortDirection } from "@/types/direction";
@@ -45,6 +49,19 @@ export default function InterestsPage() {
   const [subscribedInterests, setSubscribedInterests] = useState<
     SubscribedInterestItem[]
   >([]);
+  // 왼쪽 사이드바: 온톨로지 기반 추천 관심사 큐 (X 클릭 시 무한반복 순환)
+  const [recommendedInterests, setRecommendedInterests] = useState<
+    RecommendedInterestItem[]
+  >([]);
+  const [recommendationIndex, setRecommendationIndex] = useState(0);
+  const [isRecommendationLoading, setIsRecommendationLoading] = useState(false);
+  const [isAcceptingRecommendation, setIsAcceptingRecommendation] =
+    useState(false);
+  // 체크로 수락하면 현재 화면에서 부드럽게 fade-out 후 숨기고, 페이지 재진입 시 다시 표시
+  const [isRecommendationFadingOut, setIsRecommendationFadingOut] =
+    useState(false);
+  const [isRecommendationHidden, setIsRecommendationHidden] = useState(false);
+  const fadeOutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const sortOptions = ["이름", "구독자수"];
   const orderOptions = ["내림차순", "오름차순"];
@@ -187,9 +204,99 @@ export default function InterestsPage() {
     }
   }, [userId]);
 
+  const fetchRecommendations = useCallback(async () => {
+    if (!userId) return;
+
+    setIsRecommendationLoading(true);
+    try {
+      const response = await getInterestRecommendations(
+        {
+          maxDepth: 3,
+          interestLimit: 50,
+          keywordLimit: 1,
+          includeFallback: true,
+        },
+        userId,
+      );
+      setRecommendedInterests(response.recommendedInterests);
+      setRecommendationIndex(0);
+    } catch (error) {
+      console.error("추천 관심사 조회 에러:", error);
+    } finally {
+      setIsRecommendationLoading(false);
+    }
+  }, [userId]);
+
   useEffect(() => {
     fetchSubscribedInterests();
   }, [fetchSubscribedInterests]);
+
+  useEffect(() => {
+    fetchRecommendations();
+  }, [fetchRecommendations]);
+
+  useEffect(() => {
+    return () => {
+      if (fadeOutTimerRef.current) {
+        clearTimeout(fadeOutTimerRef.current);
+      }
+    };
+  }, []);
+
+  const currentRecommendation =
+    recommendedInterests.length > 0
+      ? recommendedInterests[recommendationIndex % recommendedInterests.length]
+      : null;
+
+  const handleAcceptRecommendation = async (item: RecommendedInterestItem) => {
+    if (!userId || isAcceptingRecommendation || isRecommendationFadingOut) {
+      return;
+    }
+
+    setIsAcceptingRecommendation(true);
+    try {
+      const keywords =
+        item.suggestedKeywords.length > 0
+          ? item.suggestedKeywords
+          : [item.name];
+      const result = await acceptInterestRecommendation(
+        { interestName: item.name, keywords },
+        userId,
+      );
+
+      toast.success(
+        result.createdNewInterest
+          ? `'${result.interest.name}' 관심사가 추가되고 구독되었습니다.`
+          : `'${result.interest.name}' 관심사를 구독했습니다.`,
+      );
+
+      // 수락 즉시 fade-out 후 현재 페이지 방문 동안 숨김 (다시 관심사 목록에 진입하면 재노출)
+      setIsRecommendationFadingOut(true);
+      fadeOutTimerRef.current = setTimeout(() => {
+        setIsRecommendationHidden(true);
+      }, 300);
+
+      await Promise.all([fetchInitialData(), fetchSubscribedInterests()]);
+    } catch (error) {
+      console.error(error);
+      const axiosError = error as AxiosError<ApiErrorResponse>;
+      toast.error(
+        axiosError.response?.data?.message ||
+          "추천 관심사 처리에 실패했습니다.",
+      );
+    } finally {
+      setIsAcceptingRecommendation(false);
+    }
+  };
+
+  const handleSkipRecommendation = () => {
+    if (recommendedInterests.length === 0) return;
+    if (recommendedInterests.length === 1) {
+      fetchRecommendations();
+      return;
+    }
+    setRecommendationIndex((prev) => (prev + 1) % recommendedInterests.length);
+  };
 
   const handleSubScribeClick = async (
     interestId: InterestId,
@@ -221,6 +328,9 @@ export default function InterestsPage() {
             : interest,
         ),
       );
+      if (!isRecommendationFadingOut && !isRecommendationHidden) {
+        fetchRecommendations();
+      }
     } catch (error) {
       console.error(error);
 
@@ -233,6 +343,9 @@ export default function InterestsPage() {
       await addInterest(data);
 
       fetchInitialData();
+      if (!isRecommendationFadingOut && !isRecommendationHidden) {
+        fetchRecommendations();
+      }
 
       onClose();
     } catch (error) {
@@ -302,9 +415,9 @@ export default function InterestsPage() {
 
   return (
     <div>
-      {/* 관심사 영역(1200px) + 간격(48px) + 구독 목록 사이드바(244px) */}
-      <div className="w-[1492px] mx-auto">
-        <div className="w-[1200px] flex justify-between items-center">
+      {/* 추천 사이드바(220px) + 간격(32px) + 관심사 영역(1200px) + 간격(32px) + 구독 목록 사이드바(244px) */}
+      <div className="w-[1728px] mx-auto">
+        <div className="w-[1200px] ml-[252px] flex justify-between items-center">
           <div className="text-left">
             <h1 className="text-24-b text-gray-900">관심사 목록</h1>
             <p className="text-16-m text-gray-500 mt-3">
@@ -325,7 +438,37 @@ export default function InterestsPage() {
             onSave={handleAddInterest}
           />
         </div>
-        <div className="flex gap-12 mt-10">
+        <div className="flex gap-8 mt-10">
+          {/* 왼쪽 추천 사이드바: 추천 카드 상단을 관심사 카드 첫 줄 높이(72px)에 맞추고 스크롤 시 고정 */}
+          <aside
+            aria-labelledby={
+              isRecommendationHidden ? undefined : "recommended-interest-heading"
+            }
+            className="w-[220px] shrink-0 mt-[44px] self-start sticky top-24"
+          >
+            {!isRecommendationHidden && (
+              <div
+                className={`transition-all duration-300 ease-out ${
+                  isRecommendationFadingOut
+                    ? "opacity-0 -translate-y-1 pointer-events-none"
+                    : "opacity-100 translate-y-0"
+                }`}
+              >
+                <RecommendedInterestCard
+                  recommendation={currentRecommendation}
+                  isLoading={
+                    isRecommendationLoading && recommendedInterests.length === 0
+                  }
+                  isAccepting={
+                    isAcceptingRecommendation || isRecommendationFadingOut
+                  }
+                  onAccept={handleAcceptRecommendation}
+                  onSkip={handleSkipRecommendation}
+                />
+              </div>
+            )}
+          </aside>
+
           <div className="w-[1200px] shrink-0">
             <div className="flex justify-between items-center">
               <div className="flex justify-center items-center gap-3 ">

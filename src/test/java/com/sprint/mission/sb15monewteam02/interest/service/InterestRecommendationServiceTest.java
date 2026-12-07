@@ -228,6 +228,28 @@ class InterestRecommendationServiceTest {
         verify(dismissalRepository).deleteAllByUserId(userId);
     }
 
+    @Test
+    void includeFallback이_true면_구독이_없어도_온톨로지_기반_미구독_관심사를_추천한다() {
+        Interest unsubscribed = interestWithId("경제", List.of("반도체"));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(activeUser));
+        when(subscriptionRepository.findAllByUserId(userId)).thenReturn(List.of());
+        when(dismissalRepository.findAllRecommendationKeysByUserId(userId)).thenReturn(Set.of());
+        when(interestRepository.findAll()).thenReturn(List.of(unsubscribed));
+
+        InterestRecommendationResponse response =
+                recommendationService.getRecommendations(userId, 3, 20, 1, true);
+
+        assertThat(response.recommendedInterests()).hasSize(20);
+        assertThat(response.recommendedInterests())
+                .anySatisfy(item -> {
+                    assertThat(item.name()).isEqualTo("경제");
+                    assertThat(item.existsInDb()).isTrue();
+                    assertThat(item.existingInterestId()).isEqualTo(unsubscribed.getId());
+                });
+        assertThat(response.recommendedInterests())
+                .anyMatch(item -> !item.existsInDb());
+    }
+
     private Interest interestWithId(String name, List<String> keywords) {
         Interest interest = Interest.create(name, keywords);
         ReflectionTestUtils.setField(interest, "id", UUID.randomUUID());

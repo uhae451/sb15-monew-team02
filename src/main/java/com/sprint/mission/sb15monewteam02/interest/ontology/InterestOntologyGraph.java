@@ -190,6 +190,144 @@ public class InterestOntologyGraph {
         return new InterestRecommendationResponse(recommendedInterests, recommendedKeywords);
     }
 
+    // 구독 시드 기반 BFS 추천을 우선 채우고, 시드가 없거나 후보가 부족하면 온톨로지 전체의 미구독 관심사로 보충한다.
+    public InterestRecommendationResponse recommendWithFallback(
+            List<UserInterestSeed> seeds,
+            Set<String> dismissedKeys,
+            List<ExistingInterestRef> existingInterests,
+            int maxDepth,
+            int interestLimit,
+            int keywordLimit
+    ) {
+        if (interestLimit <= 0) {
+            return new InterestRecommendationResponse(List.of(), List.of());
+        }
+
+        List<UserInterestSeed> safeSeeds = seeds == null ? List.of() : seeds;
+        Set<String> safeDismissed = dismissedKeys == null ? Set.of() : dismissedKeys;
+        List<ExistingInterestRef> safeExisting = existingInterests == null ? List.of() : existingInterests;
+
+        Set<UUID> subscribedInterestIds = new HashSet<>();
+        Set<String> ownedCategoryNodeIds = new HashSet<>();
+        for (UserInterestSeed seed : safeSeeds) {
+            if (seed.interestId() != null) {
+                subscribedInterestIds.add(seed.interestId());
+            }
+            resolveNode(seed.interestName()).ifPresent(tn -> {
+                if (matchesCategoryTitle(seed.interestName(), tn)) {
+                    ownedCategoryNodeIds.add(tn.id());
+                }
+            });
+        }
+
+        InterestRecommendationResponse primary =
+                recommend(safeSeeds, safeDismissed, safeExisting, maxDepth, interestLimit, keywordLimit);
+
+        List<RecommendedInterestDto> merged = new ArrayList<>();
+        Set<String> includedNodeIds = new HashSet<>();
+        Set<UUID> includedExistingIds = new HashSet<>();
+
+        for (RecommendedInterestDto dto : primary.recommendedInterests()) {
+            if (dto.existingInterestId() != null && subscribedInterestIds.contains(dto.existingInterestId())) {
+                continue;
+            }
+            merged.add(dto);
+            includedNodeIds.add(dto.nodeId());
+            if (dto.existingInterestId() != null) {
+                includedExistingIds.add(dto.existingInterestId());
+            }
+        }
+
+        if (merged.size() >= interestLimit) {
+            return new InterestRecommendationResponse(List.copyOf(merged), primary.recommendedKeywords());
+        }
+
+        Set<String> ownedCompactTerms = collectOwnedCompactTerms(safeSeeds);
+        List<RecommendedInterestDto> fallbackDbMatches = new ArrayList<>();
+        List<RecommendedInterestDto> fallbackVirtuals = new ArrayList<>();
+
+        for (TopicNode node : nodesById.values()) {
+            if (node.depth() > 2 || includedNodeIds.contains(node.id()) || ownedCategoryNodeIds.contains(node.id())) {
+                continue;
+            }
+            boolean similarToOwned = safeSeeds.stream()
+                    .anyMatch(s -> InterestSimilarity.isSimilar(s.interestName(), node.name()));
+            if (similarToOwned) {
+                continue;
+            }
+
+            String recKey = buildInterestKey(node.id());
+            if (safeDismissed.contains(recKey)) {
+                continue;
+            }
+
+            Optional<ExistingInterestRef> existingMatch = findMatchingExistingInterestForNode(node, safeExisting);
+            if (existingMatch.isPresent()) {
+                UUID existingId = existingMatch.get().id();
+                if (subscribedInterestIds.contains(existingId) || includedExistingIds.contains(existingId)) {
+                    continue;
+                }
+            }
+
+            List<String> suggestedKeywords = selectSuggestedKeywords(node, ownedCompactTerms, safeDismissed);
+            String displayName = existingMatch.map(ExistingInterestRef::name).orElse(node.name());
+            RecommendedInterestDto candidate = new RecommendedInterestDto(
+                    recKey,
+                    node.id(),
+                    displayName,
+                    suggestedKeywords,
+                    existingMatch.isPresent(),
+                    existingMatch.map(ExistingInterestRef::id).orElse(null),
+                    RecommendationReasonType.EXPLORE,
+                    List.of(),
+                    node.depth(),
+                    existingMatch.isPresent() ? 0.5 : 0.3
+            );
+
+            if (existingMatch.isPresent()) {
+                includedExistingIds.add(existingMatch.get().id());
+                fallbackDbMatches.add(candidate);
+            } else {
+                fallbackVirtuals.add(candidate);
+            }
+        }
+
+        // DB에 이미 존재하는 미구독 관심사를 먼저 보충하고, 이어서 온톨로지 가상 관심사를 보충한다.
+        for (RecommendedInterestDto dto : fallbackDbMatches) {
+            if (merged.size() >= interestLimit) {
+                break;
+            }
+            merged.add(dto);
+        }
+        for (RecommendedInterestDto dto : fallbackVirtuals) {
+            if (merged.size() >= interestLimit) {
+                break;
+            }
+            merged.add(dto);
+        }
+
+        return new InterestRecommendationResponse(List.copyOf(merged), primary.recommendedKeywords());
+    }
+
+    private Optional<ExistingInterestRef> findMatchingExistingInterestForNode(
+            TopicNode node,
+            List<ExistingInterestRef> existingInterests
+    ) {
+        Optional<ExistingInterestRef> byName = findMatchingExistingInterest(node.name(), existingInterests);
+        if (byName.isPresent()) {
+            return byName;
+        }
+        for (ExistingInterestRef ref : existingInterests) {
+            Optional<TopicNode> resolved = resolveNode(ref.name());
+            if (resolved.isPresent()
+                    && resolved.get().id().equals(node.id())
+                    && matchesCategoryTitle(ref.name(), node)) {
+                return Optional.of(ref);
+            }
+        }
+        return Optional.empty();
+    }
+
     private List<RecommendedInterestDto> buildInterestRecommendations(
             List<UserInterestSeed> seeds,
             Map<String, List<SeedReach>> nodeReaches,

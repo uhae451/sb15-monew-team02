@@ -96,6 +96,34 @@ class InterestRecommendationControllerTest {
     }
 
     @Test
+    void includeFallback_파라미터가_true면_폴백_추천_서비스를_호출한다() throws Exception {
+        RecommendedInterestDto fallbackRec = new RecommendedInterestDto(
+                "INTEREST:ECONOMY",
+                "ECONOMY",
+                "경제",
+                List.of("비즈니스", "금융"),
+                true,
+                UUID.randomUUID(),
+                RecommendationReasonType.EXPLORE,
+                List.of(),
+                0,
+                0.5
+        );
+        given(recommendationService.getRecommendations(loginUserId, 3, 50, 1, true))
+                .willReturn(new InterestRecommendationResponse(List.of(fallbackRec), List.of()));
+
+        mockMvc.perform(get("/api/interests/recommendations")
+                        .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN)
+                        .header(USER_HEADER, loginUserId)
+                        .param("interestLimit", "50")
+                        .param("keywordLimit", "1")
+                        .param("includeFallback", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendedInterests[0].name").value("경제"))
+                .andExpect(jsonPath("$.recommendedInterests[0].existsInDb").value(true));
+    }
+
+    @Test
     void 인증_토큰_없이_조회하면_401을_응답한다() throws Exception {
         mockMvc.perform(get("/api/interests/recommendations")
                         .header(USER_HEADER, loginUserId))

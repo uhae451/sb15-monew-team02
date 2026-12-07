@@ -56,10 +56,22 @@ public class InterestRecommendationService {
             int interestLimit,
             int keywordLimit
     ) {
+        return getRecommendations(userId, maxDepth, interestLimit, keywordLimit, false);
+    }
+
+    // includeFallback=true이면 구독이 없거나 BFS 후보가 부족할 때도 온톨로지 전체의 미구독 관심사를 보충 반환한다.
+    @Transactional(readOnly = true)
+    public InterestRecommendationResponse getRecommendations(
+            UUID userId,
+            int maxDepth,
+            int interestLimit,
+            int keywordLimit,
+            boolean includeFallback
+    ) {
         validateActiveUser(userId);
 
         List<Subscription> subscriptions = subscriptionRepository.findAllByUserId(userId);
-        if (subscriptions.isEmpty()) {
+        if (!includeFallback && subscriptions.isEmpty()) {
             return new InterestRecommendationResponse(List.of(), List.of());
         }
 
@@ -76,6 +88,11 @@ public class InterestRecommendationService {
                 .map(interest -> new ExistingInterestRef(interest.getId(), interest.getName()))
                 .toList();
 
+        if (includeFallback) {
+            return ontologyGraph.recommendWithFallback(
+                    seeds, dismissedKeys, existingRefs, maxDepth, interestLimit, keywordLimit
+            );
+        }
         return ontologyGraph.recommend(seeds, dismissedKeys, existingRefs, maxDepth, interestLimit, keywordLimit);
     }
 
@@ -99,7 +116,7 @@ public class InterestRecommendationService {
         List<String> addedKeywords;
 
         if (existingOpt.isEmpty()) {
-            targetInterest = interestRepository.saveAndFlush(Interest.create(targetName, cleanedKeywords));
+            targetInterest = interestRepository.saveAndFlush(Interest.create(targetName, cleanedKeywords, userId));
             createdNewInterest = true;
             addedKeywords = cleanedKeywords;
         } else {

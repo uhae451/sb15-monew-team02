@@ -219,4 +219,60 @@ class InterestOntologyGraphTest {
         assertThat(response.recommendedInterests()).isEmpty();
         assertThat(response.recommendedKeywords()).isEmpty();
     }
+
+    @Test
+    void 폴백_추천은_구독이_없어도_DB_미구독_관심사와_온톨로지_가상_관심사를_추천한다() {
+        UUID economyId = UUID.randomUUID();
+        UUID itId = UUID.randomUUID();
+        List<ExistingInterestRef> existing = List.of(
+                new ExistingInterestRef(economyId, "경제"),
+                new ExistingInterestRef(itId, "IT")
+        );
+
+        InterestRecommendationResponse response = graph.recommendWithFallback(
+                List.of(), Set.of(), existing, 3, 20, 1
+        );
+
+        assertThat(response.recommendedInterests()).hasSize(20);
+        // DB에 존재하는 미구독 관심사는 existsInDb=true, existingInterestId가 매칭되어 우선 노출된다
+        assertThat(response.recommendedInterests())
+                .filteredOn(RecommendedInterestDto::existsInDb)
+                .extracting(RecommendedInterestDto::existingInterestId, RecommendedInterestDto::name)
+                .contains(
+                        org.assertj.core.groups.Tuple.tuple(economyId, "경제"),
+                        org.assertj.core.groups.Tuple.tuple(itId, "IT")
+                );
+        // DB에 없는 온톨로지 관심사도 가상 추천(existsInDb=false)으로 함께 포함된다
+        assertThat(response.recommendedInterests())
+                .anySatisfy(item -> {
+                    assertThat(item.existsInDb()).isFalse();
+                    assertThat(item.existingInterestId()).isNull();
+                    assertThat(item.suggestedKeywords()).isNotEmpty();
+                });
+    }
+
+    @Test
+    void 폴백_추천에서도_이미_구독중인_관심사는_추천_목록에서_제외된다() {
+        UUID economyId = UUID.randomUUID();
+        UUID sportsId = UUID.randomUUID();
+        List<UserInterestSeed> seeds = List.of(
+                new UserInterestSeed(economyId, "경제", List.of("반도체"))
+        );
+        List<ExistingInterestRef> existing = List.of(
+                new ExistingInterestRef(economyId, "경제"),
+                new ExistingInterestRef(sportsId, "스포츠")
+        );
+
+        InterestRecommendationResponse response = graph.recommendWithFallback(
+                seeds, Set.of(), existing, 3, 50, 1
+        );
+
+        assertThat(response.recommendedInterests())
+                .extracting(RecommendedInterestDto::existingInterestId)
+                .doesNotContain(economyId)
+                .contains(sportsId);
+        assertThat(response.recommendedInterests())
+                .extracting(RecommendedInterestDto::name)
+                .doesNotContain("경제");
+    }
 }
