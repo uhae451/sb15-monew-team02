@@ -72,7 +72,7 @@ class AuthServiceTest {
         @DisplayName("성공하면 사용자 정보와 Access·Refresh Token을 반환한다")
         void success() {
             // given
-            UserDto user = new UserDto(userId, "test@example.com", "테스터", Instant.now());
+            UserDto user = new UserDto(userId, "test@example.com", "테스터", Instant.now(), null);
             given(userService.login(request)).willReturn(user);
             given(jwtProvider.createAccessToken(userId)).willReturn("access-token");
             given(jwtProvider.createRefreshToken(userId)).willReturn("refresh-token");
@@ -91,7 +91,7 @@ class AuthServiceTest {
         @DisplayName("Refresh Token은 원문이 아니라 해시로 저장하고, 만료 시각은 약 7일 뒤다")
         void savesHashedRefreshToken() {
             // given
-            given(userService.login(request)).willReturn(new UserDto(userId, "test@example.com", "테스터", Instant.now()));
+            given(userService.login(request)).willReturn(new UserDto(userId, "test@example.com", "테스터", Instant.now(), null));
             given(jwtProvider.createAccessToken(userId)).willReturn("access-token");
             given(jwtProvider.createRefreshToken(userId)).willReturn("refresh-token");
             given(jwtProvider.getRefreshTtl()).willReturn(REFRESH_TTL);
