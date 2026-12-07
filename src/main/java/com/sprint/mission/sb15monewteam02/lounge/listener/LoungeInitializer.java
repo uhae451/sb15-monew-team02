@@ -1,6 +1,6 @@
 package com.sprint.mission.sb15monewteam02.lounge.listener;
 
-import com.sprint.mission.sb15monewteam02.interest.repository.InterestRepository;
+import com.sprint.mission.sb15monewteam02.lounge.repository.LoungeRepository;
 import com.sprint.mission.sb15monewteam02.lounge.service.LoungeService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -18,14 +18,14 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class LoungeInitializer implements ApplicationRunner {
 
-  private final InterestRepository interestRepository;
+  private final LoungeRepository loungeRepository;
   private final LoungeService loungeService;
 
   @Override
   public void run(ApplicationArguments args) {
     try {
-      List<String> keywords = interestRepository.findAll().stream()
-          .flatMap(interest -> interest.getKeywords().stream()).toList();
+      // 관심사 키워드는 지연 로딩이라 트랜잭션 밖에서 interest.getKeywords()를 읽으면 실패한다. 키워드만 쿼리로 읽는다
+      List<String> keywords = loungeRepository.findAllInterestKeywords();
       int opened = loungeService.openLounges(keywords).size();
       log.info("기존 관심사 키워드 라운지 확인 완료: {}개", opened);
     } catch (RuntimeException e) {

@@ -91,6 +91,10 @@ public interface LoungeRepository extends JpaRepository<Lounge, UUID> {
       """)
   List<String> findSubscribedKeywordNames(UUID userId);
 
+  // 모든 관심사의 키워드 (서버 시작 시 라운지 확인용, 관심사 테이블은 읽기만 한다)
+  @Query("select distinct k from Interest i join i.keywords k")
+  List<String> findAllInterestKeywords();
+
   // 이 키워드를 가진 관심사 이름들
   @Query("select distinct i.name from Interest i join i.keywords k where trim(k) = :name order by i.name")
   List<String> findInterestNamesByKeyword(String name);
