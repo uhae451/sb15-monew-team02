@@ -5,6 +5,9 @@ import com.sprint.mission.sb15monewteam02.common.exception.InterestKeywordEmptyE
 import com.sprint.mission.sb15monewteam02.common.exception.InterestNameSimilarException;
 import com.sprint.mission.sb15monewteam02.common.exception.InterestNotFoundException;
 import com.sprint.mission.sb15monewteam02.interest.dto.GetInterestResponse;
+import com.sprint.mission.sb15monewteam02.interest.dto.InterestDetailDto;
+import com.sprint.mission.sb15monewteam02.user.entity.User;
+import com.sprint.mission.sb15monewteam02.user.repository.UserRepository;
 import com.sprint.mission.sb15monewteam02.interest.dto.InterestDto;
 import com.sprint.mission.sb15monewteam02.interest.entity.Interest;
 import com.sprint.mission.sb15monewteam02.interest.repository.InterestOrderBy;
@@ -46,6 +49,9 @@ class InterestServiceTest {
     @Mock
     private SubscriptionRepository subscriptionRepository;
 
+    @Mock
+    private UserRepository userRepository;
+
     private InterestService interestService;
 
     // 요청한 로그인 사용자 (관심사 등록자)
@@ -53,7 +59,7 @@ class InterestServiceTest {
 
     @BeforeEach
     void setUp() {
-        interestService = new InterestService(interestRepository, subscriptionRepository);
+        interestService = new InterestService(interestRepository, subscriptionRepository, userRepository);
     }
 
     @Test
@@ -352,5 +358,84 @@ class InterestServiceTest {
         Interest interest = Interest.create(name, List.of("k"));
         ReflectionTestUtils.setField(interest, "id", UUID.randomUUID());
         return interest;
+    }
+
+    @Test
+    void 관심사_상세를_조회하면_이름_키워드_등록자_닉네임을_반환한다() {
+        // given
+        Interest interest = Interest.create("인공지능", List.of("AI", "LLM"), ownerId);
+        UUID interestId = UUID.randomUUID();
+        ReflectionTestUtils.setField(interest, "id", interestId);
+        when(interestRepository.findById(interestId)).thenReturn(Optional.of(interest));
+        when(userRepository.findById(ownerId))
+                .thenReturn(Optional.of(new User("owner@test.com", "등록자", "password")));
+
+        // when
+        InterestDetailDto detail = interestService.getDetail(interestId, ownerId);
+
+        // then
+        assertThat(detail.id()).isEqualTo(interestId);
+        assertThat(detail.name()).isEqualTo("인공지능");
+        assertThat(detail.keywords()).containsExactly("AI", "LLM");
+        assertThat(detail.creatorNickname()).isEqualTo("등록자");
+        assertThat(detail.modifiableByMe()).isTrue();
+    }
+
+    @Test
+    void 등록자가_아닌_사용자가_상세_조회하면_수정할_수_없다() {
+        // given
+        Interest interest = Interest.create("인공지능", List.of("AI"), ownerId);
+        UUID interestId = UUID.randomUUID();
+        when(interestRepository.findById(interestId)).thenReturn(Optional.of(interest));
+        when(userRepository.findById(ownerId))
+                .thenReturn(Optional.of(new User("owner@test.com", "등록자", "password")));
+
+        // when
+        InterestDetailDto detail = interestService.getDetail(interestId, UUID.randomUUID());
+
+        // then
+        assertThat(detail.modifiableByMe()).isFalse();
+    }
+
+    @Test
+    void 등록자를_알_수_없는_관심사는_닉네임이_null이다() {
+        // given
+        Interest interest = Interest.create("경제", List.of("금리"));
+        UUID interestId = UUID.randomUUID();
+        when(interestRepository.findById(interestId)).thenReturn(Optional.of(interest));
+
+        // when
+        InterestDetailDto detail = interestService.getDetail(interestId, ownerId);
+
+        // then
+        assertThat(detail.creatorNickname()).isNull();
+        // 등록자가 없는 관심사는 기존 규칙대로 누구나 수정할 수 있다
+        assertThat(detail.modifiableByMe()).isTrue();
+        verify(userRepository, never()).findById(any());
+    }
+
+    @Test
+    void 등록자가_탈퇴했으면_닉네임이_null이다() {
+        // given
+        Interest interest = Interest.create("경제", List.of("금리"), ownerId);
+        UUID interestId = UUID.randomUUID();
+        User deletedUser = new User("owner@test.com", "등록자", "password");
+        deletedUser.delete();
+        when(interestRepository.findById(interestId)).thenReturn(Optional.of(interest));
+        when(userRepository.findById(ownerId)).thenReturn(Optional.of(deletedUser));
+
+        // when & then
+        assertThat(interestService.getDetail(interestId, UUID.randomUUID()).creatorNickname()).isNull();
+    }
+
+    @Test
+    void 존재하지_않는_관심사를_상세_조회하면_예외가_발생한다() {
+        // given
+        UUID interestId = UUID.randomUUID();
+        when(interestRepository.findById(interestId)).thenReturn(Optional.empty());
+
+        // when & then
+        assertThatThrownBy(() -> interestService.getDetail(interestId, ownerId))
+                .isInstanceOf(InterestNotFoundException.class);
     }
 }

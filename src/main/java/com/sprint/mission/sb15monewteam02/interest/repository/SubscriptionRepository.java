@@ -7,12 +7,23 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
 public interface SubscriptionRepository extends JpaRepository<Subscription, UUID> {
 
     boolean existsByInterestIdAndUserId(UUID interestId, UUID userId);
+
+    // 사용자의 구독 목록을 최근 구독순으로 조회 (관심사·키워드를 함께 가져와 N+1 방지, 같은 시각이면 id로 순서 고정)
+    @Query("""
+            SELECT DISTINCT s FROM Subscription s
+            JOIN FETCH s.interest i
+            LEFT JOIN FETCH i.keywords
+            WHERE s.userId = :userId
+            ORDER BY s.createdAt DESC, s.id DESC
+            """)
+    List<Subscription> findAllWithInterestByUserIdOrderByCreatedAtDesc(@Param("userId") UUID userId);
 
     // 주어진 관심사들 중 사용자가 구독한 관심사 id만 조회 (subscribedByMe 계산용, 페이지당 쿼리 1번)
     @Query("SELECT s.interest.id FROM Subscription s WHERE s.userId = :userId AND s.interest.id IN :interestIds")

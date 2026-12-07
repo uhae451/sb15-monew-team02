@@ -123,6 +123,26 @@ public class NotificationService {
     notificationRepository.save(Notification.forCommentReply(parentAuthorId, replyId, articleId, replierNickname));
   }
 
+  // 내 라운지 글에 댓글이 달리면 글 작성자에게 알림을 만든다. 자기 글에 단 댓글은 알리지 않는다.
+  @Transactional
+  public void createLoungePostCommentNotification(
+      UUID postId, UUID postAuthorId, UUID commenterId, String commenterNickname) {
+    if (postAuthorId.equals(commenterId)) {
+      return;
+    }
+    notificationRepository.save(Notification.forLoungePostComment(postAuthorId, postId, commenterNickname));
+  }
+
+  // 내 라운지 글에 좋아요가 눌리면 글 작성자에게 알림을 만든다. 자기 글에 누른 좋아요는 알리지 않는다.
+  @Transactional
+  public void createLoungePostLikeNotification(
+      UUID postId, UUID postAuthorId, UUID likerId, String likerNickname) {
+    if (postAuthorId.equals(likerId)) {
+      return;
+    }
+    notificationRepository.save(Notification.forLoungePostLike(postAuthorId, postId, likerNickname));
+  }
+
   // cursor를 우선 쓰고, 없으면 보조 커서(after)를 쓴다.
   private Instant resolveCursor(String cursor, Instant after) {
     if (!StringUtils.hasText(cursor)) {

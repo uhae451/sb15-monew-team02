@@ -2,14 +2,11 @@ import kebabMenuIcon from "@/assets/icons/kebab-menu-32.svg";
 import personIcon from "@/assets/icons/person.svg";
 import checkIcon from "@/assets/icons/check-default.svg";
 import Button from "@/shared/components/button/Button";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { InterestId } from "@/types/ids";
-import Dropdown from "@/shared/components/dropdown";
-import { useClosePopup } from "@/shared/hooks/useClosePopup";
-import useInterestEditModal from "@/shared/hooks/useInterestEditModal";
+import InterestDetailModal from "@/features/interests/components/InterestDetailModal";
 import InterestEditModal from "@/shared/components/modal/InterestEditModal";
-import ConfirmModal from "@/shared/components/modal/ConfirmModal";
-import useConfirmModal from "@/shared/hooks/useConfirmModal";
+import useInterestEditModal from "@/shared/hooks/useInterestEditModal";
 
 interface InterestCardProps {
   interestId: InterestId;
@@ -19,7 +16,6 @@ interface InterestCardProps {
   isSubscribed?: boolean;
   onSubscribeClick: (id: InterestId, isSubscribed: boolean) => void;
   onSaveKeyword: (id: InterestId, keywords: string[]) => void;
-  onDeleteInterest: (id: InterestId) => void;
 }
 
 export default function InterestCard({
@@ -30,46 +26,23 @@ export default function InterestCard({
   isSubscribed = false,
   onSubscribeClick,
   onSaveKeyword,
-  onDeleteInterest,
 }: InterestCardProps) {
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const dropdownRef = useRef<HTMLButtonElement>(null);
-
-  const { isOpen, openModal, onClose, initialData } = useInterestEditModal();
-
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
   const {
-    isOpen: isConfirmOpen,
-    openModal: openConfirmModal,
-    onClose: closeConfirmModal,
-    initialData: confirmModalData,
-  } = useConfirmModal();
+    isOpen: isEditOpen,
+    openModal: openEditModal,
+    onClose: closeEditModal,
+    initialData: editInitialData,
+  } = useInterestEditModal();
 
-  useClosePopup(dropdownRef, () => setIsDropdownOpen(false), isDropdownOpen);
+  // 모달 바깥 클릭 시 닫히는 구조라 겹쳐 띄우지 않고, 상세 모달을 닫은 뒤 수정 모달을 연다
+  const handleEditKeywords = (currentKeywords: string[]) => {
+    setIsDetailOpen(false);
+    openEditModal({ keywords: currentKeywords });
+  };
 
   const handleSubscribeClick = () => {
     onSubscribeClick(interestId, isSubscribed);
-  };
-
-  const handleDropdownChange = (selectedItem: string) => {
-    if (selectedItem === "키워드 수정") {
-      openModal({
-        keywords: keywords,
-      });
-    } else if (selectedItem === "관심사 삭제") {
-      openConfirmModal({
-        title: "관심사 삭제",
-        message: `'${name}' 관심사를 정말 삭제하시겠습니까?\n삭제된 관심사는 복구할 수 없습니다.`,
-        confirmText: "삭제",
-        cancelText: "취소",
-        onConfirm: () => onDeleteInterest(interestId),
-      });
-    }
-    setIsDropdownOpen(false); //메뉴선택시 드롭다운 닫히게
-  };
-
-  const handleKeywordSave = (updatedKeywords: string[]) => {
-    onSaveKeyword(interestId, updatedKeywords);
-    onClose();
   };
 
   return (
@@ -77,18 +50,10 @@ export default function InterestCard({
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-20-b text-gray-900">{name}</h2>
         <button
-          className="relative"
-          onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-          ref={dropdownRef}
+          onClick={() => setIsDetailOpen(true)}
+          aria-label="관심사 상세 정보 보기"
         >
-          <img src={kebabMenuIcon} className="w-8 h-8" alt="케밥" />
-          {isDropdownOpen && (
-            <Dropdown
-              items={["키워드 수정", "관심사 삭제"]}
-              onChange={handleDropdownChange}
-              className="right-0 top-7 z-10 min-w-32"
-            />
-          )}
+          <img src={kebabMenuIcon} className="w-8 h-8" alt="상세 정보" />
         </button>
       </div>
 
@@ -130,24 +95,18 @@ export default function InterestCard({
           </Button>
         )}
       </div>
-      <InterestEditModal
-        isOpen={isOpen}
-        onClose={onClose}
-        onSave={handleKeywordSave}
-        initialData={initialData}
+      <InterestDetailModal
+        isOpen={isDetailOpen}
+        onClose={() => setIsDetailOpen(false)}
+        interestId={interestId}
+        onEditKeywords={handleEditKeywords}
       />
-
-      {confirmModalData && (
-        <ConfirmModal
-          isOpen={isConfirmOpen}
-          onClose={closeConfirmModal}
-          onConfirm={confirmModalData.onConfirm}
-          title={confirmModalData.title}
-          message={confirmModalData.message}
-          confirmText={confirmModalData.confirmText}
-          cancelText={confirmModalData.cancelText}
-        />
-      )}
+      <InterestEditModal
+        isOpen={isEditOpen}
+        onClose={closeEditModal}
+        onSave={(updatedKeywords) => onSaveKeyword(interestId, updatedKeywords)}
+        initialData={editInitialData}
+      />
     </div>
   );
 }
