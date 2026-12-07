@@ -27,9 +27,9 @@ export default function SubscribedInterestCard({
         {creatorNickname && (
           <span
             className="text-14-r text-gray-500 truncate"
-            title={`${creatorNickname}(생성자)`}
+            title={creatorNickname}
           >
-            {creatorNickname}(생성자)
+            {creatorNickname}
           </span>
         )}
       </div>
