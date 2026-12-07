@@ -40,7 +40,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST,
                                 "/api/users", "/api/users/login", "/api/users/refresh", "/api/users/logout").permitAll()
+                        // 프로필 이미지 보기는 토큰 없이 허용: <img> 태그는 Authorization 헤더를 못 붙인다 (#86)
+                        .requestMatchers(HttpMethod.GET, "/api/users/{userId}/profile-image").permitAll()
                         .requestMatchers("/api/users/{userId}", "/api/users/{userId}/hard",
+                                "/api/users/{userId}/profile-image",
                                 "/api/user-activities/{userId}").access(requestUser)
                         .requestMatchers("/api/**").access(requestUser)
                         // 프론트 정적 파일·Swagger·actuator 등 /api 밖은 그대로 연다
