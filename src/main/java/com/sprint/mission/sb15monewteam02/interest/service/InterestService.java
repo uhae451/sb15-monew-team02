@@ -2,13 +2,17 @@ package com.sprint.mission.sb15monewteam02.interest.service;
 
 import com.sprint.mission.sb15monewteam02.common.exception.InterestNameSimilarException;
 import com.sprint.mission.sb15monewteam02.common.exception.InterestNotFoundException;
+import com.sprint.mission.sb15monewteam02.common.exception.InvalidTokenException;
 import com.sprint.mission.sb15monewteam02.interest.dto.GetInterestResponse;
+import com.sprint.mission.sb15monewteam02.interest.dto.InterestDetailDto;
 import com.sprint.mission.sb15monewteam02.interest.dto.InterestDto;
 import com.sprint.mission.sb15monewteam02.interest.entity.Interest;
 import com.sprint.mission.sb15monewteam02.interest.repository.InterestOrderBy;
 import com.sprint.mission.sb15monewteam02.interest.repository.InterestRepository;
 import com.sprint.mission.sb15monewteam02.interest.repository.InterestSearchCondition;
 import com.sprint.mission.sb15monewteam02.interest.repository.SubscriptionRepository;
+import com.sprint.mission.sb15monewteam02.user.entity.User;
+import com.sprint.mission.sb15monewteam02.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +31,7 @@ public class InterestService {
 
     private final InterestRepository interestRepository;
     private final SubscriptionRepository subscriptionRepository;
+    private final UserRepository userRepository;
 
     // 관심사 등록: 요청한 사용자를 등록자로 기록
     public Interest register(String name, List<String> keywords, UUID userId) {
@@ -48,6 +53,27 @@ public class InterestService {
         // 구독 내역이 관심사를 FK로 참조하므로 먼저 삭제
         subscriptionRepository.deleteAllByInterestId(id);
         interestRepository.delete(interest);
+    }
+
+    // 관심사 상세 조회: 등록자는 id로만 저장되어 있어 닉네임을 사용자 테이블에서 조회
+    @Transactional(readOnly = true)
+    public InterestDetailDto getDetail(UUID id, UUID userId) {
+        Interest interest = interestRepository.findById(id)
+                .orElseThrow(InterestNotFoundException::new);
+        String creatorNickname = findCreatorNickname(interest.getCreatedBy());
+        return InterestDetailDto.of(interest, creatorNickname, interest.isModifiableBy(userId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<InterestDto> getCreatedInterests(UUID userId) {
+        if (userId == null) {
+            throw new InvalidTokenException();
+        }
+        List<Interest> created = interestRepository.findAllByCreatedByOrderByNameAsc(userId);
+        Set<UUID> subscribedIds = findSubscribedInterestIds(userId, created);
+        return created.stream()
+                .map(interest -> InterestDto.from(interest, subscribedIds.contains(interest.getId())))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -102,6 +128,16 @@ public class InterestService {
         }
         List<UUID> interestIds = interests.stream().map(Interest::getId).toList();
         return subscriptionRepository.findSubscribedInterestIds(userId, interestIds);
+    }
+
+    private String findCreatorNickname(UUID createdBy) {
+        if (createdBy == null) {
+            return null;
+        }
+        return userRepository.findById(createdBy)
+                .filter(user -> !user.isDeleted())
+                .map(User::getNickname)
+                .orElse(null);
     }
 
     private boolean isSimilar(String a, String b) {

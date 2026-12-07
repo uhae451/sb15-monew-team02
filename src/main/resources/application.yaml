@@ -28,6 +28,12 @@ spring:
       initialize-schema: always
       schema: classpath:db/batch/schema-postgresql.sql
       continue-on-error: false
+  # 프로필 이미지 업로드 크기 제한 (#86): 파일 5MB, 요청 전체 6MB (기본값은 1MB라 일반 사진도 막힌다)
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
 
 management:
   # 데이터베이스 헬스체크 설정
@@ -55,5 +61,9 @@ monew:
   news:
     scheduler:
       enabled: true
+  profile-image:
+    local:
+      path: ./uploads
+
 jwt:
    secret: ${JWT_SECRET}

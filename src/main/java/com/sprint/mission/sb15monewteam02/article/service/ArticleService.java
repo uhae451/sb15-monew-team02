@@ -11,6 +11,7 @@ import com.sprint.mission.sb15monewteam02.article.exception.ArticleNotFoundExcep
 import com.sprint.mission.sb15monewteam02.article.exception.DuplicateArticleException;
 import com.sprint.mission.sb15monewteam02.article.repository.ArticleRepository;
 import com.sprint.mission.sb15monewteam02.article.repository.ArticleViewRepository;
+import com.sprint.mission.sb15monewteam02.bookmark.repository.SavedArticleRepository;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -24,10 +25,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class ArticleService {
   private final ArticleRepository articleRepository;
   private final ArticleViewRepository articleViewRepository;
+  private final SavedArticleRepository savedArticleRepository;
 
-  public ArticleService(ArticleRepository articleRepository, ArticleViewRepository articleViewRepository) {
+  public ArticleService(ArticleRepository articleRepository, ArticleViewRepository articleViewRepository,
+      SavedArticleRepository savedArticleRepository) {
     this.articleRepository = articleRepository;
     this.articleViewRepository = articleViewRepository;
+    this.savedArticleRepository = savedArticleRepository;
   }
 
   public Article create(ArticleCreateRequest request) {
@@ -117,6 +121,9 @@ public class ArticleService {
     if (article.getCommentCount() != 0) {
       throw new IllegalStateException("Comment cleanup must be integrated before deleting an article with comments");
     }
+    // 물리 삭제 시 이 기사를 저장한 모든 사용자의 저장 내역과 개인 메모도 삭제한다.
+    // 부모 삭제를 예약하기 전에 벌크 정리를 마쳐 자동 flush 시 FK 위반을 방지한다.
+    savedArticleRepository.deleteAllByArticleId(id);
     articleViewRepository.deleteAllByArticleId(id);
     articleRepository.delete(article);
   }

@@ -8,6 +8,11 @@ import ArticlesPage from "@/app/routes/private/ArticlesPage";
 import InterestsPage from "@/app/routes/private/InterestsPage";
 import ActivitiesPage from "@/app/routes/private/ActivitiesPage";
 import NotFound from "@/app/routes/public/not-found";
+import MyPage from "@/app/routes/private/MyPage";
+import LoungeHomePage from "@/app/routes/private/LoungeHomePage";
+import LoungePage from "@/app/routes/private/LoungePage";
+import LoungePostPage from "@/app/routes/private/LoungePostPage";
+import LoungeWritePage from "@/app/routes/private/LoungeWritePage";
 import { RequireAuth } from "@/features/auth/guards/RequireAuth";
 
 function App() {
@@ -20,6 +25,11 @@ function App() {
           <Route path="/articles/:articleId" element={<ArticlesPage />} />
           <Route path="/interests" element={<InterestsPage />} />
           <Route path="/activities" element={<ActivitiesPage />} />
+          <Route path="/mypage" element={<MyPage />} />
+          <Route path="/lounges" element={<LoungeHomePage />} />
+          <Route path="/lounges/write" element={<LoungeWritePage />} />
+          <Route path="/lounges/:loungeId" element={<LoungePage />} />
+          <Route path="/lounges/posts/:postId" element={<LoungePostPage />} />
         </Route>
       </Route>
 

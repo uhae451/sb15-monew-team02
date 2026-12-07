@@ -4,24 +4,26 @@
 
 ## 팀원 구성
 
-| 이름 | GitHub | 담당 영역 |
-| --- | --- | --- |
-| (이겸희) | ((https://github.com/LeeKyumhi)) | 사용자 및 사용자 활동 내역 |
-| (이대원) | ((https://github.com/Oneday04)) | 관심사 및 구독 |
-| (최주영) | ((https://github.com/ohkr1123-commits)) | 뉴스 기사 및 뉴스 수집 |
-| (최태민) | ((https://github.com/ctm0522)) | 댓글 및 좋아요 |
-| (김현수) | ((https://github.com/uhae451-wq)) | 알림 및 기사 백업·복구 |
+| 이름 | GitHub                                  | 담당 영역 |
+| --- |-----------------------------------------| --- |
+| (이겸희) | ((https://github.com/LeeKyumhi))        | 사용자 및 사용자 활동 내역 |
+| (이대원) | ((https://github.com/Oneday04))         | 관심사 및 구독 |
+| (최주영) | ((https://github.com/ohkr1123-commits)) | 뉴스 기사 및 뉴스 수집, 마이페이지 및 개인 기사 보관함 |
+| (최태민) | ((https://github.com/ctm0522))          | 댓글 및 좋아요 |
+| (김현수) | ((https://github.com/uhae451-wq))       | 알림 및 기사 백업·복구 |
 
 ## 프로젝트 소개
 
-**모뉴는 여러 출처의 뉴스를 수집하여 관심사에 맞는 기사를 제공하고, 댓글과 좋아요로 의견을 나누는 뉴스 서비스입니다.**
+**모뉴는 여러 출처의 뉴스를 수집하여 사용자의 관심사에 맞는 기사를 제공하고, 댓글과 좋아요를 통해 의견을 나누며 개인의 지식을 축적할 수 있는 맞춤형 뉴스 서비스입니다.**
 
-Naver News API와 한국경제·조선일보·연합뉴스 RSS를 통합하는 수집 파이프라인을 구현합니다. PostgreSQL과 MongoDB를 함께 활용하고, AWS S3 기반 기사 백업 및 날짜별 유실 데이터 복구를 통해 데이터 안정성을 확보하는 것을 목표로 합니다.
+Naver News API와 한국경제·조선일보·연합뉴스 RSS를 통합하는 뉴스 수집 파이프라인을 제공합니다. 사용자는 관심 있는 기사를 개인 보관함에 저장하고, 폴더와 메모를 활용하여 정보를 체계적으로 관리할 수 있습니다.
+
+PostgreSQL과 MongoDB를 함께 활용하며, AWS S3 기반 기사 백업 및 날짜별 유실 데이터 복구를 통해 데이터 안정성을 확보합니다.
 
 - 프로젝트 주제: MongoDB 및 PostgreSQL 백업 및 복구 시스템
 - 프로젝트 기간: (TODO: 시작일 ~ 종료일)
 - 개발 인원: 백엔드 개발자 5명
-- 진행 상태: 프로젝트 초기 구성 및 기능 설계 단계
+- 진행 상태: 주요 기능 구현 및 서비스 배포, 추가 기능 개발 및 안정화 단계
 
 ### 주요 기능 및 개발 목표
 
@@ -35,6 +37,12 @@ Naver News API와 한국경제·조선일보·연합뉴스 RSS를 통합하는 �
 | 활동 내역 관리 | MongoDB를 활용한 사용자 활동 내역 저장 및 조회 최적화 |
 | 알림 관리 | 알림 생성·목록 조회·확인, 오래된 알림 정리 |
 | 백업 및 복구 | S3 기사 백업, 날짜별 백업과 현재 DB 비교, 유실 기사 복구 |
+| 마이페이지 | 저장한 기사, 내가 만든 관심사, 메모 모아보기 |
+| 개인 기사 보관함 | 기사 저장·취소, 사용자별 저장 기사 조회, 중복 저장 방지 |
+| 폴더 관리 | 폴더 생성·수정·삭제, 드래그 앤 드롭을 활용한 기사 분류 |
+| 개인 메모 관리 | 메모 작성·수정·삭제, 검색 및 정렬, 작성일·수정일 관리 |
+| 생성 관심사 관리 | 본인이 생성한 관심사 조회, 키워드 수정 및 관심사 삭제 |
+
 
 ## 기술 스택
 
@@ -89,7 +97,7 @@ Naver News API와 한국경제·조선일보·연합뉴스 RSS를 통합하는 �
 
 ### 1번 사용자 및 사용자 활동 내역
 
-담당자: (TODO: 이름 / GitHub)
+담당자: 이겸희 / [LeeKyumhi](https://github.com/LeeKyumhi)
 
 | Method | 경로 | 기능 |
 | --- | --- | --- |
@@ -106,7 +114,7 @@ Naver News API와 한국경제·조선일보·연합뉴스 RSS를 통합하는 �
 
 ### 2번 관심사 및 구독
 
-담당자: (TODO: 이름 / GitHub)
+담당자: 이대원 / [Oneday04](https://github.com/Oneday04)
 
 | Method | 경로 | 기능 |
 | --- | --- | --- |
@@ -123,7 +131,7 @@ Naver News API와 한국경제·조선일보·연합뉴스 RSS를 통합하는 �
 
 ### 3번 뉴스 기사 및 뉴스 수집
 
-담당자: (TODO: 이름 / GitHub)
+담당자: 최주영 / [ohkr1123-commits](https://github.com/ohkr1123-commits)
 
 | Method | 경로 | 기능 |
 | --- | --- | --- |
@@ -141,7 +149,7 @@ Naver News API와 한국경제·조선일보·연합뉴스 RSS를 통합하는 �
 
 ### 4번 댓글 및 좋아요
 
-담당자: (TODO: 이름 / GitHub)
+담당자: 최태민 / [ctm0522](https://github.com/ctm0522)
 
 | Method | 경로 | 기능 |
 | --- | --- | --- |
@@ -159,7 +167,7 @@ Naver News API와 한국경제·조선일보·연합뉴스 RSS를 통합하는 �
 
 ### 5번 알림 및 기사 백업과 복구
 
-담당자: (TODO: 이름 / GitHub)
+담당자: 김현수 / [uhae451-wq](https://github.com/uhae451-wq)
 
 | Method | 경로 | 기능 |
 | --- | --- | --- |
@@ -174,6 +182,33 @@ Naver News API와 한국경제·조선일보·연합뉴스 RSS를 통합하는 �
 - 백업·복구 작업의 실패 및 재실행 처리
 
 백업·복구 담당 범위는 기사 중심으로 계획합니다. 전체 PostgreSQL·MongoDB 백업이 요구되는 경우 상세 요구사항에 맞춰 범위와 업무량을 재조정합니다.
+
+### 6번 마이페이지 및 개인 기사 보관함
+
+담당자: 최주영 / [ohkr1123-commits](https://github.com/ohkr1123-commits)
+
+| Method | 경로 | 기능 |
+| --- | --- | --- |
+| GET | `/api/bookmarks` | 개인 저장 기사 및 폴더 조회 |
+| PUT | `/api/bookmarks/articles/{articleId}` | 기사 저장 |
+| DELETE | `/api/bookmarks/articles/{articleId}` | 기사 저장 취소 |
+| POST | `/api/bookmarks/folders` | 개인 폴더 생성 |
+| PATCH | `/api/bookmarks/folders/{folderId}` | 폴더 이름 수정 |
+| DELETE | `/api/bookmarks/folders/{folderId}` | 폴더 삭제 |
+| PATCH | `/api/bookmarks/articles/{articleId}/folder` | 기사 폴더 이동 및 분류 해제 |
+| PUT | `/api/bookmarks/articles/{articleId}/memo` | 개인 메모 작성 및 수정 |
+| DELETE | `/api/bookmarks/articles/{articleId}/memo` | 개인 메모 삭제 |
+| GET | `/api/interests/me` | 본인이 생성한 관심사 조회 |
+
+- JWT 인증 기반 사용자별 데이터 접근 권한 검증
+- 사용자별 기사 및 폴더 중복 생성 방지
+- DB UNIQUE 제약조건 및 트랜잭션을 활용한 동시성 처리
+- 드래그 앤 드롭 기반 기사 폴더 분류
+- 기사별 개인 메모 및 작성·수정 시각 관리
+- 관심사 구독 취소와 관계없이 저장 기사 유지
+- 기사 및 사용자 삭제 시 연관 데이터 처리
+- Spring Data JPA EntityGraph를 활용한 N+1 조회 문제 방지
+- 프론트엔드와 REST API 연동
 
 ## ER 다이어그램
 
@@ -201,6 +236,7 @@ sb15-monew-team02/
 │   │   ├── comment/         # [4번] 댓글·좋아요
 │   │   ├── notification/    # [5번] 알림·정리 배치
 │   │   └── backup/          # [5번] 기사 백업·복구
+│   │   ├── bookmark/        # [6번] 마이페이지·기사 보관함·폴더·메모
 │   └── resources/
 │       ├── application.yaml
 │       ├── application-dev.yaml
@@ -273,6 +309,51 @@ backup/
 ├── dto/                    # 백업 데이터 및 복구 결과
 ├── batch/                  # 백업 Job·Step 구성
 └── scheduler/              # 백업 작업 실행 시점 관리
+```
+
+### 마이페이지 및 개인 기사 보관함
+
+```text
+bookmark/
+├── controller/                        # 개인 보관함 REST API
+│   └── BookmarkController.java
+├── dto/                               # 요청 및 응답 데이터
+│   ├── BookmarkFolderRequest.java
+│   ├── BookmarkFolderResponse.java
+│   ├── BookmarkResponse.java
+│   ├── MoveSavedArticleRequest.java
+│   ├── SaveArticleMemoRequest.java
+│   └── SavedArticleResponse.java
+├── entity/                            # PostgreSQL 엔티티
+│   ├── BookmarkFolder.java
+│   └── SavedArticle.java
+├── listener/                          # 사용자 삭제 이벤트 처리
+│   └── BookmarkUserEventListener.java
+├── repository/                        # 개인 보관함 DB 접근
+│   ├── BookmarkFolderRepository.java
+│   └── SavedArticleRepository.java
+└── service/                           # 비즈니스 로직 및 트랜잭션
+    └── BookmarkService.java
+```
+
+프론트엔드 마이페이지 관련 구조
+
+```text
+frontend/src/
+├── api/
+│   └── bookmarks/                    # 개인 보관함 API 연동
+├── features/
+│   └── mypage/
+│       ├── components/
+│       │   ├── BookmarkFolderPanel.tsx
+│       │   ├── SavedArticleList.tsx
+│       │   ├── ArticleMemoList.tsx
+│       │   ├── MyInterestList.tsx
+│       │   └── MyPageTabs.tsx
+│       └── hooks/
+│           └── useSavedArticles.ts
+└── app/routes/private/
+    └── MyPage.tsx
 ```
 
 알림 정리 작업은 `notification` 내부의 `batch`, `scheduler`에서 관리합니다. 기사 복구 API는 `backup`에서 담당하고, 기사 저장 및 조회는 `article` 담당자와 합의한 인터페이스를 통해 연동합니다.
