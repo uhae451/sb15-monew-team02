@@ -33,10 +33,13 @@ public enum ErrorCode {
   MISSING_REQUEST_PARAMETER("CMN_004", "필수 요청 파라미터가 누락되었습니다.", HttpStatus.BAD_REQUEST),
   INVALID_CURSOR("CMN_005", "유효하지 않은 커서 형식입니다.", HttpStatus.BAD_REQUEST),
   RESOURCE_NOT_FOUND("CMN_006", "요청한 경로를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+  FILE_TOO_LARGE("CMN_007", "파일은 5MB 이하만 올릴 수 있습니다.", HttpStatus.PAYLOAD_TOO_LARGE),
 
   // 사용자(USR)
   USER_NOT_FOUND("USR_003", "사용자를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
   DUPLICATE_NICKNAME("USR_004", "이미 사용 중인 닉네임입니다.", HttpStatus.CONFLICT),
+  INVALID_PROFILE_IMAGE("USR_005", "JPEG, PNG, WebP 이미지만 올릴 수 있습니다.", HttpStatus.BAD_REQUEST),
+  PROFILE_IMAGE_NOT_FOUND("USR_006", "프로필 이미지가 없습니다.", HttpStatus.NOT_FOUND),
 
   // 댓글(CMT)
   COMMENT_NOT_FOUND("CMT_001", "댓글을 찾을 수 없습니다.", HttpStatus.NOT_FOUND),

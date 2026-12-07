@@ -97,6 +97,31 @@ public class UserService {
         userRepository.delete(user);
         refreshTokenRepository.deleteAllByUserId(userId);
     }
+    // 프로필 이미지 키 교체 (#86). 파일 저장은 ProfileImageService가 트랜잭션 밖에서 먼저 한다
+    @Transactional
+    public ProfileImageChange changeProfileImage(UUID userId, String newKey) {
+        User user = findActiveUser(userId);
+        String previousKey = user.getProfileImageKey();
+        user.changeProfileImage(newKey);   // 변경 감지로 저장된다
+        return new ProfileImageChange(UserDto.from(user), previousKey);
+    }
+
+    // 프로필 이미지 키 삭제. 예전 키를 돌려줘 커밋 후 파일을 지우게 한다 (#86)
+    @Transactional
+    public String removeProfileImage(UUID userId) {
+        User user = findActiveUser(userId);
+        String previousKey = user.getProfileImageKey();
+        user.removeProfileImage();
+        return previousKey;
+    }
+
+    // 이미지 조회용 키. 없는 사용자·탈퇴한 사용자·이미지 없음은 모두 빈 값 (#86)
+    public Optional<String> findProfileImageKey(UUID userId) {
+        return userRepository.findById(userId)
+                .filter(user -> !user.isDeleted())
+                .map(User::getProfileImageKey);
+    }
+
     // 논리 삭제되지 않은 사용자 조회
     private User findActiveUser(UUID userId) {
         return userRepository.findById(userId)
