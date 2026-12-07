@@ -90,7 +90,7 @@ class UserControllerTest {
         // given
         UUID userId = UUID.randomUUID();
         given(userService.create(any(UserCreateRequest.class)))
-                .willReturn(new UserDto(userId, "test@example.com", "테스터", Instant.now()));
+                .willReturn(new UserDto(userId, "test@example.com", "테스터", Instant.now(), null));
 
         String body = """
                 {
@@ -397,7 +397,7 @@ class UserControllerTest {
     void update_success() throws Exception {
         UUID userId = loginUserId;
         given(userService.update(eq(userId), any(UserUpdateRequest.class)))
-                .willReturn(new UserDto(userId, "test@example.com", "새닉네임", Instant.now()));
+                .willReturn(new UserDto(userId, "test@example.com", "새닉네임", Instant.now(), null));
 
         mockMvc.perform(patch("/api/users/{userId}", userId)
                         .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN)
@@ -503,6 +503,6 @@ class UserControllerTest {
     }
 
     private static AuthResult authResult(UUID userId, String accessToken, String refreshToken) {
-        return new AuthResult(new UserDto(userId, "test@example.com", "테스터", Instant.now()), accessToken, refreshToken);
+        return new AuthResult(new UserDto(userId, "test@example.com", "테스터", Instant.now(), null), accessToken, refreshToken);
     }
 }
