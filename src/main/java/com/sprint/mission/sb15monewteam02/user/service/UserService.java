@@ -91,9 +91,11 @@ public class UserService {
     public void hardDelete(UUID userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(UserNotFoundException::new);
+        // 동기 북마크 리스너가 FK를 먼저 정리하도록 사용자 삭제 예약 전에 발행한다.
+        // 기존 BEFORE_COMMIT/AFTER_COMMIT 리스너의 실행 단계는 유지된다.
+        eventPublisher.publishEvent(new UserHardDeletedEvent(userId));
         userRepository.delete(user);
         refreshTokenRepository.deleteAllByUserId(userId);
-        eventPublisher.publishEvent(new UserHardDeletedEvent(userId));
     }
     // 논리 삭제되지 않은 사용자 조회
     private User findActiveUser(UUID userId) {

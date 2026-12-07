@@ -16,6 +16,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -57,6 +58,16 @@ public class SubscriptionService {
 
         // 구독자 수 -1 (DB에서 직접 감소)
         interestRepository.decrementSubscriberCount(interestId);
+    }
+
+    // 물리 삭제된 사용자의 구독을 모두 지우고, 구독하던 관심사들의 구독자 수를 1씩 줄인다
+    public void removeAllByUser(UUID userId) {
+        Set<UUID> interestIds = subscriptionRepository.findAllSubscribedInterestIds(userId);
+        if (interestIds.isEmpty()) {
+            return;
+        }
+        interestRepository.decrementSubscriberCounts(interestIds);
+        subscriptionRepository.deleteAllByUserId(userId);
     }
 
     private void validateActiveUser(UUID userId) {

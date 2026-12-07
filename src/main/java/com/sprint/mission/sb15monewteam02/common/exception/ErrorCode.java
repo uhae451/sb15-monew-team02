@@ -21,6 +21,7 @@ public enum ErrorCode {
   INTEREST_NOT_FOUND("ITR_004", "관심사를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
   DUPLICATE_SUBSCRIPTION("ITR_005", "이미 구독한 관심사입니다.", HttpStatus.CONFLICT),
   SUBSCRIPTION_NOT_FOUND("ITR_006", "구독 내역을 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+  INTEREST_FORBIDDEN("ITR_007", "본인이 등록한 관심사만 수정하거나 삭제할 수 있습니다.", HttpStatus.FORBIDDEN),
  
   DUPLICATE_EMAIL("USR_001","이미 가입된 이메일입니다.",HttpStatus.CONFLICT),
   INVALID_INPUT("CMN_400","입력값이 올바르지 않습니다.",HttpStatus.BAD_REQUEST),
@@ -48,6 +49,10 @@ public enum ErrorCode {
   // 뉴스 수집 관련 예외
   NEWS_COLLECTION_IN_PROGRESS("ART_003","현재 뉴스를 수집하고 있습니다. 잠시 후 다시 시도해주세요.", HttpStatus.CONFLICT),
   NEWS_REFRESH_TOO_SOON("ART_004","기사 가져오기는 60초마다 가능합니다.", HttpStatus.TOO_MANY_REQUESTS),
+  // 북마크(BKM)
+  DUPLICATE_BOOKMARK_FOLDER("BKM_001", "이미 존재하는 폴더 이름입니다.", HttpStatus.CONFLICT),
+  BOOKMARK_FOLDER_NOT_FOUND("BKM_002", "폴더를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+  SAVED_ARTICLE_NOT_FOUND("BKM_003", "저장한 기사를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
   // 알림(NTF)
   NOTIFICATION_NOT_FOUND("NTF_001", "알림을 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
   // 인증(AUTH)

@@ -245,7 +245,9 @@ export default function InterestsPage() {
       toast.success("키워드 수정 성공");
     } catch (error) {
       console.error(error);
-      toast.error("키워드 수정 실패");
+      // 서버가 보낸 사유(예: 본인이 등록한 관심사만 수정 가능 - ITR_007)를 우선 표시
+      const axiosError = error as AxiosError<ApiErrorResponse>;
+      toast.error(axiosError.response?.data?.message || "키워드 수정 실패");
     }
   };
 
@@ -256,7 +258,9 @@ export default function InterestsPage() {
       await fetchInitialData();
     } catch (error) {
       console.error(error);
-      toast.error("관심 목록 제거 실패");
+      // 서버가 보낸 사유(예: 본인이 등록한 관심사만 삭제 가능 - ITR_007)를 우선 표시
+      const axiosError = error as AxiosError<ApiErrorResponse>;
+      toast.error(axiosError.response?.data?.message || "관심 목록 제거 실패");
     }
   };
 

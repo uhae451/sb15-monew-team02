@@ -2,6 +2,7 @@ package com.sprint.mission.sb15monewteam02.interest.service;
 
 import com.sprint.mission.sb15monewteam02.common.exception.InterestNameSimilarException;
 import com.sprint.mission.sb15monewteam02.common.exception.InterestNotFoundException;
+import com.sprint.mission.sb15monewteam02.common.exception.InvalidTokenException;
 import com.sprint.mission.sb15monewteam02.interest.dto.GetInterestResponse;
 import com.sprint.mission.sb15monewteam02.interest.dto.InterestDto;
 import com.sprint.mission.sb15monewteam02.interest.entity.Interest;
@@ -28,25 +29,38 @@ public class InterestService {
     private final InterestRepository interestRepository;
     private final SubscriptionRepository subscriptionRepository;
 
-    // 관심사 등록
-    public Interest register(String name, List<String> keywords) {
+    // 관심사 등록: 요청한 사용자를 등록자로 기록
+    public Interest register(String name, List<String> keywords, UUID userId) {
 
-        Interest newInterest = Interest.create(name, keywords); // 검증 먼저
+        Interest newInterest = Interest.create(name, keywords, userId); // 검증 먼저
         boolean tooSimilar = interestRepository.findAll().stream()
                 .anyMatch(existing -> isSimilar(existing.getName(), name));
         if (tooSimilar) {
             throw new InterestNameSimilarException();
         }
-        return interestRepository.save(Interest.create(name, keywords));
+        return interestRepository.save(newInterest);
     }
 
-    // 관심사 삭제
-    public void delete(UUID id) {
+    // 관심사 삭제: 등록한 본인만 가능
+    public void delete(UUID id, UUID userId) {
         Interest interest = interestRepository.findById(id)
                 .orElseThrow(InterestNotFoundException::new);
+        interest.validateModifiableBy(userId);
         // 구독 내역이 관심사를 FK로 참조하므로 먼저 삭제
         subscriptionRepository.deleteAllByInterestId(id);
         interestRepository.delete(interest);
+    }
+
+    @Transactional(readOnly = true)
+    public List<InterestDto> getCreatedInterests(UUID userId) {
+        if (userId == null) {
+            throw new InvalidTokenException();
+        }
+        List<Interest> created = interestRepository.findAllByCreatedByOrderByNameAsc(userId);
+        Set<UUID> subscribedIds = findSubscribedInterestIds(userId, created);
+        return created.stream()
+                .map(interest -> InterestDto.from(interest, subscribedIds.contains(interest.getId())))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -84,10 +98,11 @@ public class InterestService {
         return new GetInterestResponse(content, nextCursor, nextAfter, content.size(), totalElements, hasNext);
     }
 
-    // 키워드 수정
-    public Interest updateKeywords(UUID id, List<String> keywords) {
+    // 키워드 수정: 등록한 본인만 가능
+    public Interest updateKeywords(UUID id, List<String> keywords, UUID userId) {
         Interest interest = interestRepository.findById(id)
                 .orElseThrow(InterestNotFoundException::new);
+        interest.validateModifiableBy(userId);
 
         interest.updateKeywords(keywords);
         return interest;

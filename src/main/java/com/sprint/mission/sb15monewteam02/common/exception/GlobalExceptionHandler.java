@@ -23,8 +23,18 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(BusinessException.class)
   public ResponseEntity<ErrorResponse> handleBusinessException(BusinessException exception) {
+
     ErrorCode errorCode = exception.getErrorCode();
-    return ResponseEntity.status(errorCode.getHttpStatus()).body(ErrorResponse.of(errorCode));
+
+    // 기사 수집 재요청 제한에만 동적 메시지 적용
+    if (errorCode == ErrorCode.NEWS_REFRESH_TOO_SOON) {
+      return ResponseEntity.status(errorCode.getHttpStatus())
+          .body(ErrorResponse.of(errorCode, exception.getMessage()));
+    }
+
+    // 나머지 예외는 기존 처리 방식 유지
+    return ResponseEntity.status(errorCode.getHttpStatus())
+        .body(ErrorResponse.of(errorCode));
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)

@@ -2,6 +2,12 @@ import { http } from "@/shared/lib/http";
 import type * as T from "@/api/interests/types";
 import type { UserId, InterestId } from "@/types/ids";
 
+/* 로그인 사용자가 생성한 관심사 조회 */
+export async function getCreatedInterests(signal?: AbortSignal): Promise<T.InterestListItem[]> {
+  const { data } = await http.get<T.InterestListItem[]>("/interests/me", { signal });
+  return data;
+}
+
 /* 관심사 목록 조회 */
 export async function getInterests(
   params: T.GetInterestsParams,
@@ -39,10 +45,12 @@ export async function subscribeInterest(
 export async function updateInterest(
   interestId: InterestId,
   keywords: T.UpdateInterestBody,
+  signal?: AbortSignal,
 ): Promise<T.UpdateInterestResponse> {
   const { data } = await http.patch<T.UpdateInterestResponse>(
     `/interests/${interestId}`,
     keywords,
+    { signal },
   );
   return data;
 }
@@ -58,6 +66,6 @@ export async function deleteInterestSubscription(
 }
 
 /* 관심사 물리 삭제 */
-export async function deleteInterest(interestId: InterestId): Promise<void> {
-  await http.delete<void>(`/interests/${interestId}`);
+export async function deleteInterest(interestId: InterestId, signal?: AbortSignal): Promise<void> {
+  await http.delete<void>(`/interests/${interestId}`, { signal });
 }

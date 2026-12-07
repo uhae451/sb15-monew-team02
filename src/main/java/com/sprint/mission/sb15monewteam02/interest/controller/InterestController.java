@@ -10,12 +10,16 @@ import com.sprint.mission.sb15monewteam02.interest.repository.InterestOrderBy;
 import com.sprint.mission.sb15monewteam02.interest.repository.InterestSearchCondition;
 import com.sprint.mission.sb15monewteam02.interest.service.InterestService;
 import com.sprint.mission.sb15monewteam02.interest.service.SubscriptionService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -29,9 +33,13 @@ public class InterestController {
     private final SubscriptionService subscriptionService;
 
     // 관심사 등록(register) api
+    // userId: JWT 필터가 Access Token에서 꺼내 넣어 둔 로그인 사용자 id
     @PostMapping
-    public ResponseEntity<InterestDto> register(@RequestBody InterestRegisterRequest request) {
-        Interest interest = interestService.register(request.name(), request.keywords());
+    public ResponseEntity<InterestDto> register(
+            @RequestBody InterestRegisterRequest request,
+            @AuthenticationPrincipal UUID userId
+    ) {
+        Interest interest = interestService.register(request.name(), request.keywords(), userId);
         return ResponseEntity.status(HttpStatus.CREATED).body(InterestDto.from(interest));
     }
 
@@ -40,16 +48,20 @@ public class InterestController {
     @PatchMapping("/{interestId}")
     public ResponseEntity<InterestDto> updateKeywords(
             @PathVariable UUID interestId,
-            @RequestBody InterestUpdateRequest request
+            @RequestBody InterestUpdateRequest request,
+            @AuthenticationPrincipal UUID userId
     ) {
-        Interest interest = interestService.updateKeywords(interestId, request.keywords());
+        Interest interest = interestService.updateKeywords(interestId, request.keywords(), userId);
         return ResponseEntity.ok(InterestDto.from(interest));
     }
 
     // 관심사 삭제
     @DeleteMapping("/{interestId}")
-    public ResponseEntity<Void> delete(@PathVariable UUID interestId) {
-        interestService.delete(interestId);
+    public ResponseEntity<Void> delete(
+            @PathVariable UUID interestId,
+            @AuthenticationPrincipal UUID userId
+    ) {
+        interestService.delete(interestId, userId);
         return ResponseEntity.noContent().build();
     }
 
@@ -70,6 +82,14 @@ public class InterestController {
     ) {
         subscriptionService.unsubscribe(interestId, userId);
         return ResponseEntity.ok().build();
+    }
+
+    @Operation(summary = "내가 생성한 관심사 조회", description = "이름 오름차순으로 조회하며 구독 여부는 별도로 계산합니다.")
+    @GetMapping("/me")
+    public ResponseEntity<List<InterestDto>> getCreatedInterests(
+            @Parameter(hidden = true) @AuthenticationPrincipal UUID userId
+    ) {
+        return ResponseEntity.ok(interestService.getCreatedInterests(userId));
     }
 
     // 관심사 조회
