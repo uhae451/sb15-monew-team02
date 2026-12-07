@@ -8,6 +8,17 @@ export async function getCreatedInterests(signal?: AbortSignal): Promise<T.Inter
   return data;
 }
 
+/* 로그인 사용자가 구독 중인 관심사 조회 (최근 구독순) */
+export async function getSubscribedInterests(
+  signal?: AbortSignal,
+): Promise<T.SubscribedInterestItem[]> {
+  const { data } = await http.get<T.SubscribedInterestItem[]>(
+    "/interests/subscriptions/me",
+    { signal },
+  );
+  return data;
+}
+
 /* 관심사 상세 조회 */
 export async function getInterestDetail(
   interestId: InterestId,

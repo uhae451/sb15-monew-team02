@@ -9,6 +9,16 @@ export type InterestListItem = {
   subscribedByMe: boolean;
 };
 
+/* 내가 구독 중인 관심사 (관심사 페이지 사이드바, 최근 구독순) */
+export type SubscribedInterestItem = {
+  id: InterestId;
+  name: string;
+  keywords: string[];
+  subscriberCount: number;
+  /* 등록자 닉네임. 등록자가 없거나 탈퇴한 사용자면 null */
+  creatorNickname: string | null;
+};
+
 /* 관심사 상세 조회 - 응답 */
 export type InterestDetail = {
   id: InterestId;

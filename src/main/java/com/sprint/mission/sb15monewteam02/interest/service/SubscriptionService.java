@@ -4,20 +4,27 @@ import com.sprint.mission.sb15monewteam02.common.exception.BusinessException;
 import com.sprint.mission.sb15monewteam02.common.exception.DuplicateSubscriptionException;
 import com.sprint.mission.sb15monewteam02.common.exception.ErrorCode;
 import com.sprint.mission.sb15monewteam02.common.exception.InterestNotFoundException;
+import com.sprint.mission.sb15monewteam02.common.exception.InvalidTokenException;
 import com.sprint.mission.sb15monewteam02.common.exception.SubscriptionNotFoundException;
+import com.sprint.mission.sb15monewteam02.interest.dto.SubscribedInterestDto;
 import com.sprint.mission.sb15monewteam02.interest.dto.SubscriptionDto;
 import com.sprint.mission.sb15monewteam02.interest.entity.Interest;
 import com.sprint.mission.sb15monewteam02.interest.entity.Subscription;
 import com.sprint.mission.sb15monewteam02.interest.repository.InterestRepository;
 import com.sprint.mission.sb15monewteam02.interest.repository.SubscriptionRepository;
+import com.sprint.mission.sb15monewteam02.user.entity.User;
 import com.sprint.mission.sb15monewteam02.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -58,6 +65,36 @@ public class SubscriptionService {
 
         // 구독자 수 -1 (DB에서 직접 감소)
         interestRepository.decrementSubscriberCount(interestId);
+    }
+
+    // 로그인 사용자가 구독 중인 관심사 목록 (최근 구독순, 관심사 페이지 사이드바용)
+    @Transactional(readOnly = true)
+    public List<SubscribedInterestDto> getSubscribedInterests(UUID userId) {
+        if (userId == null) {
+            throw new InvalidTokenException();
+        }
+        List<Interest> subscribed = subscriptionRepository.findAllWithInterestByUserIdOrderByCreatedAtDesc(userId)
+                .stream()
+                .map(Subscription::getInterest)
+                .toList();
+        Map<UUID, String> creatorNicknames = findActiveNicknames(subscribed);
+        return subscribed.stream()
+                .map(interest -> SubscribedInterestDto.of(interest, creatorNicknames.get(interest.getCreatedBy())))
+                .toList();
+    }
+
+    // 등록자 닉네임을 한 번에 조회 (관심사마다 조회하면 N+1). 등록자가 없거나 탈퇴한 사용자는 제외
+    private Map<UUID, String> findActiveNicknames(List<Interest> interests) {
+        Set<UUID> creatorIds = interests.stream()
+                .map(Interest::getCreatedBy)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (creatorIds.isEmpty()) {
+            return Map.of();
+        }
+        return userRepository.findAllById(creatorIds).stream()
+                .filter(user -> !user.isDeleted())
+                .collect(Collectors.toMap(User::getId, User::getNickname));
     }
 
     // 물리 삭제된 사용자의 구독을 모두 지우고, 구독하던 관심사들의 구독자 수를 1씩 줄인다
