@@ -15,6 +15,17 @@ import com.sprint.mission.sb15monewteam02.user.security.JwtProvider;
 import com.sprint.mission.sb15monewteam02.user.security.SecurityConfig;
 import com.sprint.mission.sb15monewteam02.user.service.AuthService;
 import com.sprint.mission.sb15monewteam02.user.service.UserService;
+import com.sprint.mission.sb15monewteam02.common.exception.FileTooLargeException;
+import com.sprint.mission.sb15monewteam02.common.exception.InvalidProfileImageException;
+import com.sprint.mission.sb15monewteam02.common.exception.ProfileImageNotFoundException;
+import com.sprint.mission.sb15monewteam02.user.service.ProfileImage;
+import com.sprint.mission.sb15monewteam02.user.service.ProfileImageService;
+import org.junit.jupiter.api.Nested;
+import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpMethod;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import org.springframework.web.multipart.MultipartFile;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -34,17 +45,22 @@ import java.time.Instant;
 import java.util.UUID;
 
 import static com.sprint.mission.sb15monewteam02.common.exception.ErrorCode.DUPLICATE_EMAIL;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -75,6 +91,9 @@ class UserControllerTest {
     @MockitoBean
     private JwtProvider jwtProvider;  // SecurityConfig 필터와 쿠키 만료 시간에 쓰인다
 
+    @MockitoBean
+    private ProfileImageService profileImageService;  // 프로필 이미지 업로드·삭제·조회 (#86)
+
     // 로그인한 사용자: "access-token"을 보내면 이 사용자로 인증된다 (본인 정보만 수정·삭제 가능)
     private final UUID loginUserId = UUID.randomUUID();
 
@@ -90,7 +109,7 @@ class UserControllerTest {
         // given
         UUID userId = UUID.randomUUID();
         given(userService.create(any(UserCreateRequest.class)))
-                .willReturn(new UserDto(userId, "test@example.com", "테스터", Instant.now()));
+                .willReturn(new UserDto(userId, "test@example.com", "테스터", Instant.now(), null));
 
         String body = """
                 {
@@ -397,7 +416,7 @@ class UserControllerTest {
     void update_success() throws Exception {
         UUID userId = loginUserId;
         given(userService.update(eq(userId), any(UserUpdateRequest.class)))
-                .willReturn(new UserDto(userId, "test@example.com", "새닉네임", Instant.now()));
+                .willReturn(new UserDto(userId, "test@example.com", "새닉네임", Instant.now(), null));
 
         mockMvc.perform(patch("/api/users/{userId}", userId)
                         .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN)
@@ -502,7 +521,165 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.code").value("USR_003"));
     }
 
+    @Nested
+    @DisplayName("프로필 이미지 API (#86)")
+    class ProfileImageApi {
+
+        // PNG 시그니처로 시작하는 작은 바이트 (컨트롤러는 내용을 검사하지 않고 서비스에 넘기기만 한다)
+        private final byte[] png = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3};
+
+        private MockMultipartHttpServletRequestBuilder upload(UUID userId) {
+            return multipart(HttpMethod.PUT, "/api/users/{userId}/profile-image", userId);
+        }
+
+        private MockMultipartFile imagePart() {
+            return new MockMultipartFile("image", "me.png", "image/png", png);
+        }
+
+        @Test
+        @DisplayName("본인 이미지를 올리면 200과 profileImageUrl이 담긴 사용자 정보를 반환한다")
+        void upload_success() throws Exception {
+            String url = "/api/users/" + loginUserId + "/profile-image?v=abc";
+            given(profileImageService.upload(eq(loginUserId), any()))
+                    .willReturn(new UserDto(loginUserId, "test@example.com", "테스터", Instant.now(), url));
+
+            mockMvc.perform(upload(loginUserId)
+                            .file(imagePart())
+                            .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(loginUserId.toString()))
+                    .andExpect(jsonPath("$.profileImageUrl").value(url));
+
+            // "image" 파트의 바이트가 그대로 서비스에 넘어갔는지 확인
+            ArgumentCaptor<MultipartFile> captor = ArgumentCaptor.forClass(MultipartFile.class);
+            then(profileImageService).should().upload(eq(loginUserId), captor.capture());
+            assertThat(captor.getValue().getBytes()).isEqualTo(png);
+        }
+
+        @Test
+        @DisplayName("image 파트 없이 보내면 서비스에 null이 넘어가고, 400과 USR_005를 반환한다")
+        void upload_fail_missingImage() throws Exception {
+            given(profileImageService.upload(eq(loginUserId), isNull()))
+                    .willThrow(new InvalidProfileImageException());
+
+            mockMvc.perform(upload(loginUserId)
+                            .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("USR_005"));
+        }
+
+        @Test
+        @DisplayName("서비스가 5MB 초과로 거절하면 413과 CMN_007을 반환한다")
+        void upload_fail_tooLarge() throws Exception {
+            given(profileImageService.upload(eq(loginUserId), any()))
+                    .willThrow(new FileTooLargeException());
+
+            mockMvc.perform(upload(loginUserId)
+                            .file(imagePart())
+                            .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN))
+                    .andExpect(status().is(413))
+                    .andExpect(jsonPath("$.code").value("CMN_007"));
+        }
+
+        @Test
+        @DisplayName("다른 사용자의 이미지를 바꾸려 하면 403과 AUTH_003, 서비스는 호출되지 않는다")
+        void upload_fail_otherUser() throws Exception {
+            mockMvc.perform(upload(UUID.randomUUID())
+                            .file(imagePart())
+                            .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("AUTH_003"));
+
+            then(profileImageService).shouldHaveNoInteractions();
+        }
+
+        @Test
+        @DisplayName("토큰 없이 올리면 401과 AUTH_001")
+        void upload_fail_noToken() throws Exception {
+            mockMvc.perform(upload(loginUserId).file(imagePart()))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("AUTH_001"));
+
+            then(profileImageService).shouldHaveNoInteractions();
+        }
+
+        @Test
+        @DisplayName("본인 이미지를 지우면 204를 반환한다")
+        void delete_success() throws Exception {
+            mockMvc.perform(delete("/api/users/{userId}/profile-image", loginUserId)
+                            .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN))
+                    .andExpect(status().isNoContent());
+
+            then(profileImageService).should().delete(loginUserId);
+        }
+
+        @Test
+        @DisplayName("다른 사용자의 이미지를 지우려 하면 403, 서비스는 호출되지 않는다")
+        void delete_fail_otherUser() throws Exception {
+            mockMvc.perform(delete("/api/users/{userId}/profile-image", UUID.randomUUID())
+                            .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN))
+                    .andExpect(status().isForbidden());
+
+            then(profileImageService).shouldHaveNoInteractions();
+        }
+
+        @Test
+        @DisplayName("토큰 없이도 이미지를 볼 수 있고, 바이트·Content-Type·1년 캐시 헤더를 내려준다 (<img> 태그는 토큰을 못 붙임)")
+        void get_success_withoutToken() throws Exception {
+            UUID ownerId = UUID.randomUUID();
+            given(profileImageService.load(ownerId)).willReturn(new ProfileImage(png, "image/png"));
+
+            mockMvc.perform(get("/api/users/{userId}/profile-image", ownerId))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentType("image/png"))
+                    .andExpect(content().bytes(png))
+                    .andExpect(header().string(HttpHeaders.CACHE_CONTROL, allOf(
+                            containsString("max-age=31536000"),
+                            containsString("immutable"))));
+        }
+
+        @Test
+        @DisplayName("이미지가 없으면 404와 USR_006을 반환한다")
+        void get_fail_notFound() throws Exception {
+            UUID ownerId = UUID.randomUUID();
+            given(profileImageService.load(ownerId)).willThrow(new ProfileImageNotFoundException());
+
+            mockMvc.perform(get("/api/users/{userId}/profile-image", ownerId))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("USR_006"));
+        }
+
+        @Test
+        @DisplayName("로그인 응답에도 profileImageUrl이 담긴다 (로그인 직후 헤더 아바타 표시용)")
+        void login_includesProfileImageUrl() throws Exception {
+            String url = "/api/users/" + loginUserId + "/profile-image?v=abc";
+            given(authService.login(any(UserLoginRequest.class))).willReturn(new AuthResult(
+                    new UserDto(loginUserId, "test@example.com", "테스터", Instant.now(), url), "access-token", "refresh-token"));
+
+            mockMvc.perform(post("/api/users/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                { "email": "test@example.com", "password": "password123" }
+                                """))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.profileImageUrl").value(url));
+        }
+
+        @Test
+        @DisplayName("재발급 응답에도 profileImageUrl이 담긴다 (새로고침 후 아바타 표시용)")
+        void refresh_includesProfileImageUrl() throws Exception {
+            String url = "/api/users/" + loginUserId + "/profile-image?v=abc";
+            given(authService.refresh("old-refresh")).willReturn(new AuthResult(
+                    new UserDto(loginUserId, "test@example.com", "테스터", Instant.now(), url), "new-access", "new-refresh"));
+
+            mockMvc.perform(post("/api/users/refresh")
+                            .cookie(new Cookie(REFRESH_COOKIE, "old-refresh")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.profileImageUrl").value(url));
+        }
+    }
+
     private static AuthResult authResult(UUID userId, String accessToken, String refreshToken) {
-        return new AuthResult(new UserDto(userId, "test@example.com", "테스터", Instant.now()), accessToken, refreshToken);
+        return new AuthResult(new UserDto(userId, "test@example.com", "테스터", Instant.now(), null), accessToken, refreshToken);
     }
 }

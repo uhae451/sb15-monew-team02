@@ -11,7 +11,6 @@ import com.sprint.mission.sb15monewteam02.user.entity.User;
 import com.sprint.mission.sb15monewteam02.user.event.UserHardDeletedEvent;
 import com.sprint.mission.sb15monewteam02.user.repository.RefreshTokenRepository;
 import com.sprint.mission.sb15monewteam02.user.repository.UserRepository;
-import com.sprint.mission.sb15monewteam02.user.service.UserService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -22,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -458,6 +458,135 @@ class UserServiceTest {
             // 삭제하지 않았으므로 이벤트도 발행하지 않는다
             then(eventPublisher).should(never()).publishEvent(any());
             then(refreshTokenRepository).should(never()).deleteAllByUserId(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("프로필 이미지 키 (#86)")
+    class ProfileImage {
+        private final UUID userId = UUID.randomUUID();
+        private final String oldKey = "profile-images/" + userId + "/old.png";
+        private final String newKey = "profile-images/" + userId + "/new.png";
+
+        private User activeUser() {
+            User user = new User("test@example.com", "테스터", "encoded-password");
+            ReflectionTestUtils.setField(user, "id", userId);
+            return user;
+        }
+
+        @Test
+        @DisplayName("키를 바꾸면 예전 키를 돌려주고, 응답에는 새 이미지 URL이 담긴다")
+        void change_success() {
+            User user = activeUser();
+            user.changeProfileImage(oldKey);
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            ProfileImageChange result = userService.changeProfileImage(userId, newKey);
+
+            assertThat(result.previousKey()).isEqualTo(oldKey);
+            assertThat(user.getProfileImageKey()).isEqualTo(newKey);
+            assertThat(result.user().profileImageUrl()).endsWith("?v=new");
+        }
+
+        @Test
+        @DisplayName("처음 올리는 이미지면 예전 키는 null")
+        void change_firstImage() {
+            given(userRepository.findById(userId)).willReturn(Optional.of(activeUser()));
+
+            ProfileImageChange result = userService.changeProfileImage(userId, newKey);
+
+            assertThat(result.previousKey()).isNull();
+        }
+
+        @Test
+        @DisplayName("논리 삭제된 사용자면 UserNotFoundException이고 키는 그대로다")
+        void change_deletedUser() {
+            User user = activeUser();
+            user.changeProfileImage(oldKey);
+            user.delete();
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            assertThatThrownBy(() -> userService.changeProfileImage(userId, newKey))
+                    .isInstanceOf(UserNotFoundException.class);
+            assertThat(user.getProfileImageKey()).isEqualTo(oldKey);
+        }
+
+        @Test
+        @DisplayName("없는 사용자면 UserNotFoundException")
+        void change_userNotFound() {
+            given(userRepository.findById(userId)).willReturn(Optional.empty());
+
+            assertThatThrownBy(() -> userService.changeProfileImage(userId, newKey))
+                    .isInstanceOf(UserNotFoundException.class);
+        }
+
+        @Test
+        @DisplayName("이미지를 지우면 예전 키를 돌려주고 엔티티 키는 null이 된다")
+        void remove_withImage() {
+            User user = activeUser();
+            user.changeProfileImage(oldKey);
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            String previousKey = userService.removeProfileImage(userId);
+
+            assertThat(previousKey).isEqualTo(oldKey);
+            assertThat(user.getProfileImageKey()).isNull();
+        }
+
+        @Test
+        @DisplayName("이미지가 없는데 지우면 null을 돌려준다 (API는 그래도 204)")
+        void remove_withoutImage() {
+            given(userRepository.findById(userId)).willReturn(Optional.of(activeUser()));
+
+            assertThat(userService.removeProfileImage(userId)).isNull();
+        }
+
+        @Test
+        @DisplayName("논리 삭제된 사용자의 이미지를 지우려 하면 UserNotFoundException")
+        void remove_deletedUser() {
+            User user = activeUser();
+            user.delete();
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            assertThatThrownBy(() -> userService.removeProfileImage(userId))
+                    .isInstanceOf(UserNotFoundException.class);
+        }
+
+        @Test
+        @DisplayName("조회용 키: 활성 사용자에게 이미지가 있으면 키를 돌려준다")
+        void find_withImage() {
+            User user = activeUser();
+            user.changeProfileImage(oldKey);
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            assertThat(userService.findProfileImageKey(userId)).contains(oldKey);
+        }
+
+        @Test
+        @DisplayName("조회용 키: 이미지가 없으면 빈 값")
+        void find_withoutImage() {
+            given(userRepository.findById(userId)).willReturn(Optional.of(activeUser()));
+
+            assertThat(userService.findProfileImageKey(userId)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("조회용 키: 논리 삭제된 사용자는 이미지가 남아 있어도 빈 값 (탈퇴자 사진은 보이지 않는다)")
+        void find_deletedUser() {
+            User user = activeUser();
+            user.changeProfileImage(oldKey);
+            user.delete();
+            given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+            assertThat(userService.findProfileImageKey(userId)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("조회용 키: 없는 사용자는 예외 없이 빈 값 (인증 없는 조회 API라 사용자 존재 여부를 따로 알리지 않는다)")
+        void find_userNotFound() {
+            given(userRepository.findById(userId)).willReturn(Optional.empty());
+
+            assertThat(userService.findProfileImageKey(userId)).isEmpty();
         }
     }
 }

@@ -28,6 +28,29 @@ export async function updateUser(
   return data;
 }
 
+/* 프로필 이미지 업로드·교체 (#86): multipart의 image 파트로 보낸다
+ - http 기본 Content-Type(application/json)을 그대로 두면 axios가 FormData를 JSON으로 바꿔 버린다.
+ - multipart/form-data로 지정하면 axios가 헤더를 지우고, 브라우저가 boundary를 붙여 보낸다.
+ */
+export async function uploadProfileImage(
+  userId: UserId,
+  file: File,
+): Promise<T.User> {
+  const form = new FormData();
+  form.append("image", file);
+  const { data } = await http.put<T.User>(
+    `/users/${userId}/profile-image`,
+    form,
+    { headers: { "Content-Type": "multipart/form-data" } },
+  );
+  return data;
+}
+
+/* 프로필 이미지 삭제 (#86) */
+export async function deleteProfileImage(userId: UserId): Promise<void> {
+  await http.delete<void>(`/users/${userId}/profile-image`);
+}
+
 /* 사용자 논리 삭제 */
 export async function deleteUser(userId: UserId): Promise<void> {
   await http.delete<void>(`/users/${userId}`);

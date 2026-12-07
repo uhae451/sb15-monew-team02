@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 @Slf4j
 @RestControllerAdvice
@@ -71,6 +72,15 @@ public class GlobalExceptionHandler {
     log.warn("필수 요청 파라미터가 누락되었습니다: {}", exception.getParameterName());
     return ResponseEntity.badRequest().body(ErrorResponse.of(ErrorCode.MISSING_REQUEST_PARAMETER));
 
+  }
+
+  // multipart 크기 제한(application.yaml)을 넘으면 컨트롤러에 오기 전에 발생한다
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  public ResponseEntity<ErrorResponse> handleMaxUploadSizeExceeded(
+          MaxUploadSizeExceededException exception) {
+    log.warn("업로드 크기 제한을 넘었습니다: {}", exception.getMessage());
+    return ResponseEntity.status(ErrorCode.FILE_TOO_LARGE.getHttpStatus())
+            .body(ErrorResponse.of(ErrorCode.FILE_TOO_LARGE));
   }
 
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)

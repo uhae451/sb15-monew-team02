@@ -15,7 +15,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
 import java.util.UUID;
-
+import com.sprint.mission.sb15monewteam02.user.service.ProfileImage;
+import com.sprint.mission.sb15monewteam02.user.service.ProfileImageService;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
@@ -25,7 +28,7 @@ public class UserController {
     private final AuthService authService;
     private final JwtProvider jwtProvider;
     private final UserService userService;
-
+    private final ProfileImageService profileImageService;
     // HTTPS에서만 쿠키 전송. HTTP로만 띄우는 환경이면 JWT_COOKIESECURE=false 로 끈다
     @Value("${jwt.cookie-secure:true}")
     private boolean cookieSecure;
@@ -80,6 +83,30 @@ public class UserController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cookie.toString())
                 .body(AuthResponse.from(result));
+    }
+    //프로필 이미지 업로드·교체 api (#86)
+    // required = false: image 파트가 없으면 null로 받아 서비스가 400(USR_005)으로 처리한다
+    @PutMapping(value = "/{userId}/profile-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<UserDto> uploadProfileImage(
+            @PathVariable UUID userId,
+            @RequestParam(value = "image", required = false) MultipartFile image) {
+        return ResponseEntity.ok(profileImageService.upload(userId, image));
+    }
+    //프로필 이미지 삭제 api (#86)
+    @DeleteMapping("/{userId}/profile-image")
+    public ResponseEntity<Void> deleteProfileImage(@PathVariable UUID userId) {
+        profileImageService.delete(userId);
+        return ResponseEntity.noContent().build();
+    }
+    //프로필 이미지 조회 api (#86): JSON이 아니라 이미지 바이트를 그대로 내려준다 (<img src>로 바로 사용)
+    // 업로드마다 URL(?v=)이 바뀌므로 1년 캐시해도 예전 사진이 보이지 않는다
+    @GetMapping("/{userId}/profile-image")
+    public ResponseEntity<byte[]> getProfileImage(@PathVariable UUID userId) {
+        ProfileImage image = profileImageService.load(userId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(image.contentType()))
+                .header(HttpHeaders.CACHE_CONTROL, "max-age=31536000, public, immutable")
+                .body(image.bytes());
     }
 
     // 삭제할 때도 이름·Path가 같아야 브라우저가 같은 쿠키로 보고 지운다

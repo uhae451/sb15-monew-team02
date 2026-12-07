@@ -27,6 +27,10 @@ public class User {
     private Instant createdAt;
     @Column()
     private Instant deletedAt;
+    // 프로필 이미지 저장 키 (#86). 없으면 null
+    @Column
+    private String profileImageKey;
+
     public User(String email, String nickname, String password){
         this.email = email;
         this.password = password;
@@ -40,5 +44,11 @@ public class User {
         this.deletedAt = Instant.now();
     }
     public boolean isDeleted() { return deletedAt != null; }
+    public void changeProfileImage(String key) {
+        this.profileImageKey = key;
+    }
 
+    public void removeProfileImage() {
+        this.profileImageKey = null;
+    }
 }

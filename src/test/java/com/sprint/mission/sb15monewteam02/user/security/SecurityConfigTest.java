@@ -11,12 +11,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
@@ -30,6 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -45,6 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SecurityConfigTest {
 
     private static final String USER_HEADER = "Monew-Request-User-ID";
+    private static final String PROFILE_IMAGE = "/api/users/{userId}/profile-image";
 
     @Autowired
     private MockMvc mockMvc;
@@ -278,6 +282,47 @@ class SecurityConfigTest {
         }
     }
 
+    @Nested
+    @DisplayName("프로필 이미지 경로 (#86)")
+    class ProfileImagePath {
+
+        @Test
+        @DisplayName("이미지 조회(GET)는 토큰 없이 누구의 이미지든 볼 수 있다 (<img> 태그는 토큰을 못 붙임)")
+        void get_withoutToken() throws Exception {
+            mockMvc.perform(get(PROFILE_IMAGE, otherUserId))
+                    .andExpect(status().isOk());
+            then(jwtProvider).shouldHaveNoInteractions();
+        }
+
+        @ParameterizedTest(name = "[{index}] {0}")
+        @ValueSource(strings = {"PUT", "DELETE"})
+        @DisplayName("이미지 변경·삭제는 토큰이 없으면 401과 AUTH_001")
+        void change_fail_noToken(String method) throws Exception {
+            mockMvc.perform(request(HttpMethod.valueOf(method), PROFILE_IMAGE, userId))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("AUTH_001"));
+        }
+
+        @ParameterizedTest(name = "[{index}] {0}")
+        @ValueSource(strings = {"PUT", "DELETE"})
+        @DisplayName("다른 사용자의 이미지 변경·삭제는 403과 AUTH_003 (/api/** 규칙만으로는 경로 {userId}를 검사하지 못함)")
+        void change_fail_otherUser(String method) throws Exception {
+            mockMvc.perform(request(HttpMethod.valueOf(method), PROFILE_IMAGE, otherUserId)
+                            .header(HttpHeaders.AUTHORIZATION, bearer("valid-token")))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("AUTH_003"));
+        }
+
+        @ParameterizedTest(name = "[{index}] {0}")
+        @ValueSource(strings = {"PUT", "DELETE"})
+        @DisplayName("본인 이미지 변경·삭제는 통과한다")
+        void change_success_self(String method) throws Exception {
+            mockMvc.perform(request(HttpMethod.valueOf(method), PROFILE_IMAGE, userId)
+                            .header(HttpHeaders.AUTHORIZATION, bearer("valid-token")))
+                    .andExpect(status().isOk());
+        }
+    }
+
     /**
      * 실제 컨트롤러와 같은 경로만 흉내 내는 테스트용 컨트롤러 (Security를 통과하면 200)
      */
@@ -289,7 +334,7 @@ class SecurityConfigTest {
         void post() {
         }
 
-        @GetMapping({"/api/articles", "/api/notifications", "/api/user-activities/{userId}",
+        @GetMapping({"/api/articles", "/api/notifications", "/api/user-activities/{userId}", PROFILE_IMAGE,
                 "/actuator/health", "/v3/api-docs", "/swagger-ui/index.html", "/", "/index.html", "/assets/app.js"})
         void get() {
         }
@@ -298,7 +343,11 @@ class SecurityConfigTest {
         void patch() {
         }
 
-        @DeleteMapping({"/api/users/{userId}", "/api/users/{userId}/hard"})
+        @PutMapping(PROFILE_IMAGE)
+        void put() {
+        }
+
+        @DeleteMapping({"/api/users/{userId}", "/api/users/{userId}/hard", PROFILE_IMAGE})
         void delete() {
         }
     }
