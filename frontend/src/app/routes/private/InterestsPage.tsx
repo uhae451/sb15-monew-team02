@@ -4,12 +4,14 @@ import SearchBar from "@/shared/components/SearchBar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import SelectBox from "@/shared/components/SelectBox";
 import InterestCard from "@/features/interests/components/InterestCard";
+import SubscribedInterestCard from "@/features/interests/components/SubscribedInterestCard";
 import { useAuthInfo } from "@/features/auth/hooks/useAuthInfo";
 import {
   addInterest,
   deleteInterest,
   deleteInterestSubscription,
   getInterests,
+  getSubscribedInterests,
   subscribeInterest,
   updateInterest,
 } from "@/api/interests";
@@ -17,6 +19,7 @@ import type {
   AddInterestBody,
   InterestListItem,
   InterestOrderBy,
+  SubscribedInterestItem,
   UpdateInterestBody,
 } from "@/api/interests/types";
 import type { SortDirection } from "@/types/direction";
@@ -40,6 +43,10 @@ interface ApiErrorResponse {
 
 export default function InterestsPage() {
   const [interests, setInterests] = useState<InterestListItem[]>([]);
+  // 사이드바: 내가 구독 중인 관심사 (최근 구독순)
+  const [subscribedInterests, setSubscribedInterests] = useState<
+    SubscribedInterestItem[]
+  >([]);
 
   const sortOptions = ["이름", "구독자수"];
   const orderOptions = ["내림차순", "오름차순"];
@@ -172,6 +179,20 @@ export default function InterestsPage() {
     fetchInitialData();
   }, [fetchInitialData, orderBy, direction]);
 
+  const fetchSubscribedInterests = useCallback(async () => {
+    if (!userId) return;
+
+    try {
+      setSubscribedInterests(await getSubscribedInterests());
+    } catch (error) {
+      console.error("API 에러:", error);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    fetchSubscribedInterests();
+  }, [fetchSubscribedInterests]);
+
   const handleSubScribeClick = async (
     interestId: InterestId,
     currentSubscribed: boolean,
@@ -181,8 +202,13 @@ export default function InterestsPage() {
     try {
       if (currentSubscribed) {
         await deleteInterestSubscription(interestId, userId);
+        setSubscribedInterests((prev) =>
+          prev.filter((interest) => interest.id !== interestId),
+        );
       } else {
         await subscribeInterest(interestId, userId);
+        // 구독 응답에는 등록자 닉네임이 없어서 사이드바는 다시 조회
+        fetchSubscribedInterests();
       }
       setInterests((prev) =>
         prev.map((interest) =>
@@ -255,7 +281,8 @@ export default function InterestsPage() {
     try {
       await deleteInterest(interestId);
 
-      await fetchInitialData();
+      // 관심사를 삭제하면 구독도 함께 삭제되므로 사이드바도 다시 조회
+      await Promise.all([fetchInitialData(), fetchSubscribedInterests()]);
     } catch (error) {
       console.error(error);
       // 서버가 보낸 사유(예: 본인이 등록한 관심사만 삭제 가능 - ITR_007)를 우선 표시
@@ -299,8 +326,9 @@ export default function InterestsPage() {
 
   return (
     <div>
-      <div className="w-[1200px] mx-auto">
-        <div className="flex justify-between items-center">
+      {/* 관심사 영역(1200px) + 간격(48px) + 구독 목록 사이드바(244px) */}
+      <div className="w-[1492px] mx-auto">
+        <div className="w-[1200px] flex justify-between items-center">
           <div className="text-left">
             <h1 className="text-24-b text-gray-900">관심사 목록</h1>
             <p className="text-16-m text-gray-500 mt-3">
@@ -321,56 +349,95 @@ export default function InterestsPage() {
             onSave={handleAddInterest}
           />
         </div>
-        <div className="flex justify-between items-center mt-10">
-          <div className="flex justify-center items-center gap-3 ">
-            <SelectBox
-              items={sortOptions}
-              value={sortBy}
-              onChange={handleSortOptions}
-              className="w-24 h-10"
-            />
-            <SelectBox
-              items={orderOptions}
-              value={sortOrder}
-              onChange={handleOrderOptions}
-              className="w-24 h-10"
-            />
-          </div>
-          <SearchBar width="w-[304px]" onSearch={handleSearch} />
-        </div>
-        <div className="mt-4 min-w-2xs">
-          {interests.length === 0 ? (
-            <div className="flex justify-center items-center min-h-[200px] mt-30">
-              {keyword ? (
-                <EmptyState message="검색 결과가 없습니다." />
-              ) : (
-                <EmptyState message="아직 등록한 관심사가 없습니다." />
-              )}
+        <div className="flex gap-12 mt-10">
+          <div className="w-[1200px] shrink-0">
+            <div className="flex justify-between items-center">
+              <div className="flex justify-center items-center gap-3 ">
+                <SelectBox
+                  items={sortOptions}
+                  value={sortBy}
+                  onChange={handleSortOptions}
+                  className="w-24 h-10"
+                />
+                <SelectBox
+                  items={orderOptions}
+                  value={sortOrder}
+                  onChange={handleOrderOptions}
+                  className="w-24 h-10"
+                />
+              </div>
+              <SearchBar width="w-[304px]" onSearch={handleSearch} />
             </div>
-          ) : (
-            <div className="mt-4 grid grid-cols-3 gap-4">
-              {interests.map((interest, index) => (
-                <div
-                  className="w-[386px] h-[232px]"
-                  key={interest.id}
-                  ref={index === interests.length - 1 ? lastElementRef : null}
-                >
-                  <InterestCard
-                    interestId={interest.id}
-                    name={interest.name}
-                    keywords={interest.keywords}
-                    subscriberCount={interest.subscriberCount}
-                    isSubscribed={interest.subscribedByMe}
-                    onSubscribeClick={handleSubScribeClick}
-                    onSaveKeyword={handleSaveKeyword}
-                    onDeleteInterest={handleDeleteInterest}
-                  />
+            <div className="mt-4 min-w-2xs">
+              {interests.length === 0 ? (
+                <div className="flex justify-center items-center min-h-[200px] mt-30">
+                  {keyword ? (
+                    <EmptyState message="검색 결과가 없습니다." />
+                  ) : (
+                    <EmptyState message="아직 등록한 관심사가 없습니다." />
+                  )}
                 </div>
-              ))}
-            </div>
-          )}
+              ) : (
+                <div className="mt-4 grid grid-cols-3 gap-4">
+                  {interests.map((interest, index) => (
+                    <div
+                      className="w-[386px] h-[232px]"
+                      key={interest.id}
+                      ref={
+                        index === interests.length - 1 ? lastElementRef : null
+                      }
+                    >
+                      <InterestCard
+                        interestId={interest.id}
+                        name={interest.name}
+                        keywords={interest.keywords}
+                        subscriberCount={interest.subscriberCount}
+                        isSubscribed={interest.subscribedByMe}
+                        onSubscribeClick={handleSubScribeClick}
+                        onSaveKeyword={handleSaveKeyword}
+                        onDeleteInterest={handleDeleteInterest}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
 
-          {isLoading && <Skeleton className="h-[232px] mx-4" />}
+              {isLoading && <Skeleton className="h-[232px] mx-4" />}
+            </div>
+          </div>
+
+          {/* 구독 목록: 제목을 관심사 카드 첫 줄 높이(정렬·검색 줄 40px + 간격 32px)에 맞추고, 스크롤해도 따라오도록 고정 */}
+          <aside
+            aria-labelledby="subscribed-interests-heading"
+            className="w-[244px] shrink-0 mt-[72px] self-start sticky top-24"
+          >
+            <h2
+              id="subscribed-interests-heading"
+              className="px-3 text-20-b text-gray-900"
+            >
+              구독 목록
+            </h2>
+            {subscribedInterests.length === 0 ? (
+              <p className="mt-3 px-3 text-14-m text-gray-400">
+                구독 중인 관심사가 없습니다.
+              </p>
+            ) : (
+              <ul className="mt-3 flex flex-col gap-1 max-h-[calc(100vh-12rem)] overflow-y-auto">
+                {subscribedInterests.map((interest) => (
+                  <li key={interest.id}>
+                    <SubscribedInterestCard
+                      interestId={interest.id}
+                      name={interest.name}
+                      creatorNickname={interest.creatorNickname}
+                      onUnsubscribeClick={(id) =>
+                        handleSubScribeClick(id, true)
+                      }
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </aside>
         </div>
       </div>
     </div>
