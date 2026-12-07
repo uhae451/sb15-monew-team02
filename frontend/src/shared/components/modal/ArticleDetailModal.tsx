@@ -28,6 +28,7 @@ import useSavedArticles from "@/features/mypage/hooks/useSavedArticles";
 import { authSession } from "@/features/auth/utils/authSession";
 import { AUTH_CHANGE } from "@/shared/constants/events";
 import { normalizeError } from "@/shared/lib/normalizeError";
+import { useNavigate } from "react-router";
 
 interface ArticleDetailModalProps {
   articleId: ArticleId;
@@ -51,6 +52,8 @@ export default function ArticleDetailModal({
   const [loadedUserId, setLoadedUserId] = useState<UserId>(null);
   const [articleError, setArticleError] = useState<string | null>(null);
   const [detailReload, setDetailReload] = useState(0);
+  // [라운지] 이 기사로 라운지 글쓰기 페이지 이동
+  const navigate = useNavigate();
   const commentItems = ["등록순", "좋아요순"];
 
   const limit = 5;
@@ -657,6 +660,19 @@ export default function ArticleDetailModal({
                   onClick={handleClick}
               >
                 전체 기사 보러가기 →
+              </Button>
+
+              {/* [라운지] 이 기사로 라운지에 글쓰기 */}
+              <Button
+                  size="sm"
+                  className="w-[162px] ml-2"
+                  variant="secondary"
+                  onClick={() => {
+                    handleCloseModal();
+                    navigate(`/lounges/write?articleId=${article.id}`);
+                  }}
+              >
+                라운지에 글쓰기
               </Button>
             </div>
 
