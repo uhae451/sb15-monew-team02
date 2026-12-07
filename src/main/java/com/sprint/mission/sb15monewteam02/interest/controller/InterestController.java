@@ -1,9 +1,11 @@
 package com.sprint.mission.sb15monewteam02.interest.controller;
 
 import com.sprint.mission.sb15monewteam02.interest.dto.GetInterestResponse;
+import com.sprint.mission.sb15monewteam02.interest.dto.InterestDetailDto;
 import com.sprint.mission.sb15monewteam02.interest.dto.InterestDto;
 import com.sprint.mission.sb15monewteam02.interest.dto.InterestRegisterRequest;
 import com.sprint.mission.sb15monewteam02.interest.dto.InterestUpdateRequest;
+import com.sprint.mission.sb15monewteam02.interest.dto.SubscribedInterestDto;
 import com.sprint.mission.sb15monewteam02.interest.dto.SubscriptionDto;
 import com.sprint.mission.sb15monewteam02.interest.entity.Interest;
 import com.sprint.mission.sb15monewteam02.interest.repository.InterestOrderBy;
@@ -90,6 +92,23 @@ public class InterestController {
             @Parameter(hidden = true) @AuthenticationPrincipal UUID userId
     ) {
         return ResponseEntity.ok(interestService.getCreatedInterests(userId));
+    }
+
+    @Operation(summary = "내가 구독 중인 관심사 조회", description = "최근 구독순으로 조회하며 등록자 닉네임을 함께 반환합니다.")
+    @GetMapping("/subscriptions/me")
+    public ResponseEntity<List<SubscribedInterestDto>> getSubscribedInterests(
+            @Parameter(hidden = true) @AuthenticationPrincipal UUID userId
+    ) {
+        return ResponseEntity.ok(subscriptionService.getSubscribedInterests(userId));
+    }
+
+    @Operation(summary = "관심사 상세 조회", description = "관심사 이름, 키워드, 등록한 사용자 닉네임과 요청자의 수정 가능 여부를 조회합니다.")
+    @GetMapping("/{interestId}")
+    public ResponseEntity<InterestDetailDto> getDetail(
+            @PathVariable UUID interestId,
+            @Parameter(hidden = true) @AuthenticationPrincipal UUID userId
+    ) {
+        return ResponseEntity.ok(interestService.getDetail(interestId, userId));
     }
 
     // 관심사 조회

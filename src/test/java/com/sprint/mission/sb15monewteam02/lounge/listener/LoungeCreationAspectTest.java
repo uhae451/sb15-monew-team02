@@ -15,6 +15,7 @@ import com.sprint.mission.sb15monewteam02.interest.repository.InterestRepository
 import com.sprint.mission.sb15monewteam02.interest.repository.SubscriptionRepository;
 import com.sprint.mission.sb15monewteam02.interest.service.InterestService;
 import com.sprint.mission.sb15monewteam02.lounge.service.LoungeService;
+import com.sprint.mission.sb15monewteam02.user.repository.UserRepository;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -48,6 +49,10 @@ class LoungeCreationAspectTest {
 
   @MockitoBean
   private SubscriptionRepository subscriptionRepository;
+
+  // InterestService가 관심사 상세 조회에서 등록자 닉네임을 찾을 때 사용
+  @MockitoBean
+  private UserRepository userRepository;
 
   private final UUID userId = UUID.randomUUID();
 

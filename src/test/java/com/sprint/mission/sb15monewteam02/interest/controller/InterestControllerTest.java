@@ -5,6 +5,7 @@ import com.sprint.mission.sb15monewteam02.common.exception.InterestForbiddenExce
 import com.sprint.mission.sb15monewteam02.common.exception.InterestKeywordEmptyException;
 import com.sprint.mission.sb15monewteam02.common.exception.SubscriptionNotFoundException;
 import com.sprint.mission.sb15monewteam02.interest.dto.GetInterestResponse;
+import com.sprint.mission.sb15monewteam02.interest.dto.InterestDetailDto;
 import com.sprint.mission.sb15monewteam02.interest.dto.InterestDto;
 import com.sprint.mission.sb15monewteam02.interest.dto.SubscriptionDto;
 import com.sprint.mission.sb15monewteam02.interest.service.SubscriptionService;
@@ -322,5 +323,31 @@ class InterestControllerTest {
                 .andExpect(jsonPath("$.code").value("AUTH_003"));
 
         verify(subscriptionService, never()).subscribe(any(), any());
+    }
+
+    @Test
+    void 관심사_상세_조회_요청이_성공하면_200과_등록자_닉네임을_응답한다() throws Exception {
+        UUID id = UUID.randomUUID();
+        // 요청 사용자는 토큰의 사용자 id로 전달된다
+        when(interestService.getDetail(id, loginUserId))
+                .thenReturn(new InterestDetailDto(id, "인공지능", List.of("AI", "LLM"), "등록자", true));
+
+        mockMvc.perform(get("/api/interests/{id}", id)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("인공지능"))
+                .andExpect(jsonPath("$.keywords[1]").value("LLM"))
+                .andExpect(jsonPath("$.creatorNickname").value("등록자"))
+                .andExpect(jsonPath("$.modifiableByMe").value(true));
+    }
+
+    @Test
+    void 존재하지_않는_관심사를_상세_조회하면_404를_응답한다() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(interestService.getDetail(eq(id), any())).thenThrow(new InterestNotFoundException());
+
+        mockMvc.perform(get("/api/interests/{id}", id)
+                        .header(HttpHeaders.AUTHORIZATION, BEARER_TOKEN))
+                .andExpect(status().isNotFound());
     }
 }
