@@ -1,6 +1,7 @@
 package com.sprint.mission.sb15monewteam02.interest.controller;
 
 import com.sprint.mission.sb15monewteam02.interest.dto.GetInterestResponse;
+import com.sprint.mission.sb15monewteam02.interest.dto.InterestDetailDto;
 import com.sprint.mission.sb15monewteam02.interest.dto.InterestDto;
 import com.sprint.mission.sb15monewteam02.interest.dto.InterestRegisterRequest;
 import com.sprint.mission.sb15monewteam02.interest.dto.InterestUpdateRequest;
@@ -99,6 +100,15 @@ public class InterestController {
             @Parameter(hidden = true) @AuthenticationPrincipal UUID userId
     ) {
         return ResponseEntity.ok(subscriptionService.getSubscribedInterests(userId));
+    }
+
+    @Operation(summary = "관심사 상세 조회", description = "관심사 이름, 키워드, 등록한 사용자 닉네임과 요청자의 수정 가능 여부를 조회합니다.")
+    @GetMapping("/{interestId}")
+    public ResponseEntity<InterestDetailDto> getDetail(
+            @PathVariable UUID interestId,
+            @Parameter(hidden = true) @AuthenticationPrincipal UUID userId
+    ) {
+        return ResponseEntity.ok(interestService.getDetail(interestId, userId));
     }
 
     // 관심사 조회

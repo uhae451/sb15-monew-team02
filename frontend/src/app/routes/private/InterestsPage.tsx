@@ -8,7 +8,6 @@ import SubscribedInterestCard from "@/features/interests/components/SubscribedIn
 import { useAuthInfo } from "@/features/auth/hooks/useAuthInfo";
 import {
   addInterest,
-  deleteInterest,
   deleteInterestSubscription,
   getInterests,
   getSubscribedInterests,
@@ -20,7 +19,6 @@ import type {
   InterestListItem,
   InterestOrderBy,
   SubscribedInterestItem,
-  UpdateInterestBody,
 } from "@/api/interests/types";
 import type { SortDirection } from "@/types/direction";
 import type { InterestId } from "@/types/ids";
@@ -257,37 +255,15 @@ export default function InterestsPage() {
     interestId: InterestId,
     keywords: string[],
   ) => {
-    if (!userId) return;
-
     try {
-      const updateBody: UpdateInterestBody = {
-        keywords: keywords,
-      };
-
-      await updateInterest(interestId, updateBody);
-
+      await updateInterest(interestId, { keywords });
       await fetchInitialData();
-
       toast.success("키워드 수정 성공");
     } catch (error) {
       console.error(error);
       // 서버가 보낸 사유(예: 본인이 등록한 관심사만 수정 가능 - ITR_007)를 우선 표시
       const axiosError = error as AxiosError<ApiErrorResponse>;
       toast.error(axiosError.response?.data?.message || "키워드 수정 실패");
-    }
-  };
-
-  const handleDeleteInterest = async (interestId: InterestId) => {
-    try {
-      await deleteInterest(interestId);
-
-      // 관심사를 삭제하면 구독도 함께 삭제되므로 사이드바도 다시 조회
-      await Promise.all([fetchInitialData(), fetchSubscribedInterests()]);
-    } catch (error) {
-      console.error(error);
-      // 서버가 보낸 사유(예: 본인이 등록한 관심사만 삭제 가능 - ITR_007)를 우선 표시
-      const axiosError = error as AxiosError<ApiErrorResponse>;
-      toast.error(axiosError.response?.data?.message || "관심 목록 제거 실패");
     }
   };
 
@@ -395,7 +371,6 @@ export default function InterestsPage() {
                         isSubscribed={interest.subscribedByMe}
                         onSubscribeClick={handleSubScribeClick}
                         onSaveKeyword={handleSaveKeyword}
-                        onDeleteInterest={handleDeleteInterest}
                       />
                     </div>
                   ))}
