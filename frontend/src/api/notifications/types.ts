@@ -7,7 +7,7 @@ export type NotificationsItem = {
   confirmed: boolean;
   userId: UserId;
   content: string;
-  resourceType: "interest" | "comment";
+  resourceType: "interest" | "comment" | "lounge_post";
   resourceId: UUID;
   /* 댓글 좋아요 알림이 가리키는 기사 (관심사 알림은 null) */
   articleId?: ArticleId | null;

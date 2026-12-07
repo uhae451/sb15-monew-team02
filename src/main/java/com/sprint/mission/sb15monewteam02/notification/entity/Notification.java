@@ -106,6 +106,20 @@ public class Notification {
     return new Notification(userId, content, ResourceType.COMMENT, replyId, articleId);
   }
 
+  // 내가 쓴 라운지 글에 댓글(답글 포함)이 달렸을 때의 알림. resourceId는 글 id다.
+  public static Notification forLoungePostComment(UUID userId, UUID postId, String commenterNickname) {
+    requireText(commenterNickname, "commenterNickname");
+    String content = commenterNickname.strip() + "님이 나의 라운지 글에 댓글을 남겼습니다.";
+    return new Notification(userId, content, ResourceType.LOUNGE_POST, postId, null);
+  }
+
+  // 내가 쓴 라운지 글에 좋아요가 눌렸을 때의 알림. resourceId는 글 id다.
+  public static Notification forLoungePostLike(UUID userId, UUID postId, String likerNickname) {
+    requireText(likerNickname, "likerNickname");
+    String content = likerNickname.strip() + "님이 나의 라운지 글을 좋아합니다.";
+    return new Notification(userId, content, ResourceType.LOUNGE_POST, postId, null);
+  }
+
   // 알림 확인. 이미 확인한 알림은 처음 확인한 시각을 유지한다.
   public void confirm() {
     if (confirmed) {

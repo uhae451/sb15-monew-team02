@@ -15,7 +15,8 @@ type Options = {
 
 /* 알림을 눌렀을 때 관련 화면으로 이동한다.
  * - 관심사 알림: 해당 관심사로 필터한 기사 목록
- * - 댓글 좋아요 알림: 현재 페이지는 그대로 두고 댓글이 달린 기사의 상세 팝업 */
+ * - 댓글 좋아요 알림: 현재 페이지는 그대로 두고 댓글이 달린 기사의 상세 팝업
+ * - 라운지 글 댓글·좋아요 알림: 해당 라운지 글 상세 */
 export const useNotificationNavigation = ({
   userId,
   onNavigated,
@@ -31,6 +32,12 @@ export const useNotificationNavigation = ({
         });
         onNavigated?.();
         navigate(`/articles?${params.toString()}`);
+        return;
+      }
+
+      if (item.resourceType === "lounge_post") {
+        onNavigated?.();
+        navigate(`/lounges/posts/${item.resourceId}`);
         return;
       }
 

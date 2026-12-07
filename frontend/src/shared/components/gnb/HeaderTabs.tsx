@@ -8,6 +8,7 @@ export default function HeaderTabs() {
       >
         <HeaderTabButton variant="articles" />
         <HeaderTabButton variant="interests" />
+        <HeaderTabButton variant="lounges" />
         <HeaderTabButton variant="activities" />
         <HeaderTabButton variant="mypage" />
       </nav>
