@@ -8,6 +8,15 @@ export async function getCreatedInterests(signal?: AbortSignal): Promise<T.Inter
   return data;
 }
 
+/* 관심사 상세 조회 */
+export async function getInterestDetail(
+  interestId: InterestId,
+  signal?: AbortSignal,
+): Promise<T.InterestDetail> {
+  const { data } = await http.get<T.InterestDetail>(`/interests/${interestId}`, { signal });
+  return data;
+}
+
 /* 관심사 목록 조회 */
 export async function getInterests(
   params: T.GetInterestsParams,

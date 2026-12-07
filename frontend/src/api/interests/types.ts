@@ -9,6 +9,17 @@ export type InterestListItem = {
   subscribedByMe: boolean;
 };
 
+/* 관심사 상세 조회 - 응답 */
+export type InterestDetail = {
+  id: InterestId;
+  name: string;
+  keywords: string[];
+  /* 등록자를 알 수 없거나 탈퇴한 사용자면 null */
+  creatorNickname: string | null;
+  /* 로그인 사용자가 키워드를 수정할 수 있는지 */
+  modifiableByMe: boolean;
+};
+
 /* 관심사 정렬 키 */
 export type InterestOrderBy = "name" | "subscriberCount";
 

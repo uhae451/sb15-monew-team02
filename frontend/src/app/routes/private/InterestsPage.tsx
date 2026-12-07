@@ -7,7 +7,6 @@ import InterestCard from "@/features/interests/components/InterestCard";
 import { useAuthInfo } from "@/features/auth/hooks/useAuthInfo";
 import {
   addInterest,
-  deleteInterest,
   deleteInterestSubscription,
   getInterests,
   subscribeInterest,
@@ -17,7 +16,6 @@ import type {
   AddInterestBody,
   InterestListItem,
   InterestOrderBy,
-  UpdateInterestBody,
 } from "@/api/interests/types";
 import type { SortDirection } from "@/types/direction";
 import type { InterestId } from "@/types/ids";
@@ -231,36 +229,15 @@ export default function InterestsPage() {
     interestId: InterestId,
     keywords: string[],
   ) => {
-    if (!userId) return;
-
     try {
-      const updateBody: UpdateInterestBody = {
-        keywords: keywords,
-      };
-
-      await updateInterest(interestId, updateBody);
-
+      await updateInterest(interestId, { keywords });
       await fetchInitialData();
-
       toast.success("키워드 수정 성공");
     } catch (error) {
       console.error(error);
       // 서버가 보낸 사유(예: 본인이 등록한 관심사만 수정 가능 - ITR_007)를 우선 표시
       const axiosError = error as AxiosError<ApiErrorResponse>;
       toast.error(axiosError.response?.data?.message || "키워드 수정 실패");
-    }
-  };
-
-  const handleDeleteInterest = async (interestId: InterestId) => {
-    try {
-      await deleteInterest(interestId);
-
-      await fetchInitialData();
-    } catch (error) {
-      console.error(error);
-      // 서버가 보낸 사유(예: 본인이 등록한 관심사만 삭제 가능 - ITR_007)를 우선 표시
-      const axiosError = error as AxiosError<ApiErrorResponse>;
-      toast.error(axiosError.response?.data?.message || "관심 목록 제거 실패");
     }
   };
 
@@ -363,7 +340,6 @@ export default function InterestsPage() {
                     isSubscribed={interest.subscribedByMe}
                     onSubscribeClick={handleSubScribeClick}
                     onSaveKeyword={handleSaveKeyword}
-                    onDeleteInterest={handleDeleteInterest}
                   />
                 </div>
               ))}
