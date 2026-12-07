@@ -55,5 +55,9 @@ monew:
   news:
     scheduler:
       enabled: true
+  profile-image:
+    local:
+      path: ./uploads
+
 jwt:
    secret: ${JWT_SECRET}

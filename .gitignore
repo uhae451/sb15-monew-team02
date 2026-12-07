@@ -49,3 +49,6 @@ logs/
 
 ### Article backup files ###
 backups/
+
+### Profile image uploads ###
+uploads/
