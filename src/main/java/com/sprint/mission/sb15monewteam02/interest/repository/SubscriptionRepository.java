@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +18,16 @@ import java.util.UUID;
 public interface SubscriptionRepository extends JpaRepository<Subscription, UUID> {
 
     boolean existsByInterestIdAndUserId(UUID interestId, UUID userId);
+
+    // 트렌드 추정값용: 기준 시각 전에 구독했고 지금도 구독 중인 사람 수를 관심사별로 집계 (구독이 없는 관심사는 결과에 없음)
+    @Query("""
+            SELECT new com.sprint.mission.sb15monewteam02.interest.repository.InterestSubscriptionCount(
+                s.interest.id, COUNT(s))
+            FROM Subscription s
+            WHERE s.createdAt < :before
+            GROUP BY s.interest.id
+            """)
+    List<InterestSubscriptionCount> countSubscriptionsCreatedBefore(@Param("before") Instant before);
 
     Optional<Subscription> findByInterestIdAndUserId(UUID interestId, UUID userId);
 
