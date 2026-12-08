@@ -3,6 +3,7 @@ package com.sprint.mission.sb15monewteam02.lounge.service;
 import com.sprint.mission.sb15monewteam02.lounge.dto.PostAuthorResponse;
 import com.sprint.mission.sb15monewteam02.lounge.dto.PostCommentCreateRequest;
 import com.sprint.mission.sb15monewteam02.lounge.dto.PostCommentResponse;
+import com.sprint.mission.sb15monewteam02.lounge.dto.PostCommentUpdateRequest;
 import com.sprint.mission.sb15monewteam02.lounge.entity.LoungePost;
 import com.sprint.mission.sb15monewteam02.lounge.entity.PostComment;
 import com.sprint.mission.sb15monewteam02.lounge.event.LoungePostCommentedEvent;
@@ -67,11 +68,23 @@ public class PostCommentService {
     return toResponse(comment, userNicknames.lookup(List.of(userId)));
   }
 
+  // 작성자만 내용을 고칠 수 있다.
+  public PostCommentResponse update(UUID commentId, UUID userId, PostCommentUpdateRequest request) {
+    PostComment comment = findActive(commentId);
+    if (!comment.isWrittenBy(userId)) {
+      throw LoungeErrors.forbidden("only the author can edit the comment");
+    }
+    try {
+      comment.edit(request.content());
+    } catch (IllegalArgumentException e) {
+      throw LoungeErrors.invalid(e.getMessage());
+    }
+    return toResponse(comment, userNicknames.lookup(List.of(userId)));
+  }
+
   // 작성자만 삭제할 수 있다(논리 삭제).
   public void delete(UUID commentId, UUID userId) {
-    PostComment comment = postCommentRepository.findById(commentId)
-        .filter(found -> !found.isDeleted() && !found.getPost().isDeleted())
-        .orElseThrow(() -> LoungeErrors.notFound("comment not found: " + commentId));
+    PostComment comment = findActive(commentId);
     if (!comment.isWrittenBy(userId)) {
       throw LoungeErrors.forbidden("only the author can delete the comment");
     }
@@ -79,9 +92,15 @@ public class PostCommentService {
     loungePostRepository.addCommentCount(comment.getPost().getId(), -1);
   }
 
+  private PostComment findActive(UUID commentId) {
+    return postCommentRepository.findById(commentId)
+        .filter(found -> !found.isDeleted() && !found.getPost().isDeleted())
+        .orElseThrow(() -> LoungeErrors.notFound("comment not found: " + commentId));
+  }
+
   private static PostCommentResponse toResponse(PostComment comment, Function<UUID, PostAuthorResponse> authors) {
     return new PostCommentResponse(comment.getId(), comment.getPost().getId(), comment.getParentId(),
         authors.apply(comment.getUserId()), comment.isDeleted() ? null : comment.getContent(),
-        comment.isDeleted(), comment.getCreatedAt());
+        comment.isDeleted(), comment.getCreatedAt(), comment.isDeleted() ? null : comment.getEditedAt());
   }
 }

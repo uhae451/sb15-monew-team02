@@ -44,4 +44,28 @@ class PostCommentTest {
     assertThatThrownBy(() -> PostComment.create(post, userId, "가".repeat(501)))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void 글은_제목과_내용만_고치고_고친_시각을_남긴다() {
+    assertThat(post.getEditedAt()).isNull();
+
+    post.edit(" 새 제목 ", "새 내용");
+
+    assertThat(post.getTitle()).isEqualTo("새 제목");
+    assertThat(post.getContent()).isEqualTo("새 내용");
+    assertThat(post.getEditedAt()).isNotNull();
+    assertThatThrownBy(() -> post.edit(" ", "내용")).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> post.edit("제목", "가".repeat(2001))).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void 댓글은_내용을_고치고_고친_시각을_남긴다() {
+    PostComment comment = PostComment.create(post, userId, "댓글");
+
+    comment.edit("첫 줄\n둘째 줄 ");
+
+    assertThat(comment.getContent()).isEqualTo("첫 줄\n둘째 줄");
+    assertThat(comment.getEditedAt()).isNotNull();
+    assertThatThrownBy(() -> comment.edit("가".repeat(501))).isInstanceOf(IllegalArgumentException.class);
+  }
 }

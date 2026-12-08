@@ -86,6 +86,12 @@ export async function createPost(body: T.CreatePostBody): Promise<T.LoungePost> 
   return data;
 }
 
+/* 글 수정: 작성자만, 제목·내용만 */
+export async function updatePost(postId: string, body: { title: string; content: string }): Promise<T.LoungePost> {
+  const { data } = await http.patch<T.LoungePost>(`/lounge-posts/${postId}`, body);
+  return data;
+}
+
 export async function deletePost(postId: string): Promise<void> {
   await http.delete<void>(`/lounge-posts/${postId}`);
 }
@@ -110,6 +116,12 @@ export async function createPostComment(
   body: { content: string; parentId?: string | null },
 ): Promise<T.PostComment> {
   const { data } = await http.post<T.PostComment>(`/lounge-posts/${postId}/comments`, body);
+  return data;
+}
+
+/* 댓글·답글 수정: 작성자만, 내용만 */
+export async function updatePostComment(commentId: string, body: { content: string }): Promise<T.PostComment> {
+  const { data } = await http.patch<T.PostComment>(`/lounge-posts/comments/${commentId}`, body);
   return data;
 }
 

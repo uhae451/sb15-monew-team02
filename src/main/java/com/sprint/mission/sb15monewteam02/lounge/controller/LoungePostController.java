@@ -2,11 +2,13 @@ package com.sprint.mission.sb15monewteam02.lounge.controller;
 
 import com.sprint.mission.sb15monewteam02.lounge.dto.LoungePostCreateRequest;
 import com.sprint.mission.sb15monewteam02.lounge.dto.LoungePostResponse;
+import com.sprint.mission.sb15monewteam02.lounge.dto.LoungePostUpdateRequest;
 import com.sprint.mission.sb15monewteam02.lounge.dto.PollResponse;
 import com.sprint.mission.sb15monewteam02.lounge.dto.PollVoteRequest;
 import com.sprint.mission.sb15monewteam02.lounge.dto.PopularPeriod;
 import com.sprint.mission.sb15monewteam02.lounge.dto.PostCommentCreateRequest;
 import com.sprint.mission.sb15monewteam02.lounge.dto.PostCommentResponse;
+import com.sprint.mission.sb15monewteam02.lounge.dto.PostCommentUpdateRequest;
 import com.sprint.mission.sb15monewteam02.lounge.dto.PostLikeResponse;
 import com.sprint.mission.sb15monewteam02.lounge.service.LoungePostService;
 import com.sprint.mission.sb15monewteam02.lounge.service.PollService;
@@ -24,6 +26,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -66,6 +69,15 @@ public class LoungePostController {
     return loungePostService.get(postId, userId);
   }
 
+  @Operation(summary = "글 수정", description = "작성자만 가능. 제목·내용만 고칠 수 있다")
+  @PatchMapping("/{postId}")
+  public LoungePostResponse update(
+      @PathVariable("postId") UUID postId,
+      @Valid @RequestBody LoungePostUpdateRequest request,
+      @Parameter(hidden = true) @AuthenticationPrincipal UUID userId) {
+    return loungePostService.update(postId, userId, request);
+  }
+
   @Operation(summary = "글 삭제", description = "작성자만 가능")
   @DeleteMapping("/{postId}")
   public ResponseEntity<Void> delete(
@@ -104,6 +116,15 @@ public class LoungePostController {
       @Valid @RequestBody PostCommentCreateRequest request,
       @Parameter(hidden = true) @AuthenticationPrincipal UUID userId) {
     return ResponseEntity.status(HttpStatus.CREATED).body(postCommentService.create(postId, userId, request));
+  }
+
+  @Operation(summary = "댓글·답글 수정", description = "작성자만 가능. 내용만 고칠 수 있다")
+  @PatchMapping("/comments/{commentId}")
+  public PostCommentResponse updateComment(
+      @PathVariable("commentId") UUID commentId,
+      @Valid @RequestBody PostCommentUpdateRequest request,
+      @Parameter(hidden = true) @AuthenticationPrincipal UUID userId) {
+    return postCommentService.update(commentId, userId, request);
   }
 
   @Operation(summary = "댓글 삭제", description = "작성자만 가능")
