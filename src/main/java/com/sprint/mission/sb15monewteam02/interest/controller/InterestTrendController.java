@@ -5,6 +5,7 @@ import com.sprint.mission.sb15monewteam02.interest.dto.InterestTrendUnit;
 import com.sprint.mission.sb15monewteam02.interest.service.InterestTrendService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 // 모뉴 트렌드 (관심사 페이지 상단 트렌드 패널)
 // /api/interests/{interestId}보다 고정 경로가 우선 매칭되므로 상세 조회와 충돌하지 않는다.
+@Tag(name = "관심사 트렌드", description = "관심사 구독자 수 추이(모뉴 트렌드) API")
 @RestController
 @RequestMapping("/api/interests/trends")
 @RequiredArgsConstructor
