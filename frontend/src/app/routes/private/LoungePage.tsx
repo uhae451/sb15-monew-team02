@@ -144,7 +144,7 @@ export default function LoungePage() {
               {posts.length === 0 ? (
                 <EmptyState message="아직 글이 없어요. 기사를 인용해 첫 글을 남겨 보세요." className="py-10" />
               ) : (
-                posts.map((post) => <PostCard key={post.id} post={post} />)
+                posts.map((post) => <PostCard key={post.id} post={post} fromLoungeId={loungeId} />)
               )}
               {next.hasNext && (
                 <Button size="sm" variant="secondary" onClick={() => void loadMore()}>
@@ -158,7 +158,7 @@ export default function LoungePage() {
               {polls.length === 0 ? (
                 <EmptyState message="아직 투표가 없어요. 글쓰기에서 투표를 붙여 보세요." className="py-10" />
               ) : (
-                polls.map((post) => <PollPostCard key={post.id} post={post} />)
+                polls.map((post) => <PollPostCard key={post.id} post={post} fromLoungeId={loungeId} />)
               )}
               {pollNextPage !== null && (
                 <Button size="sm" variant="secondary" onClick={() => void loadMorePolls()}>
@@ -173,7 +173,7 @@ export default function LoungePage() {
           {hot.length === 0 ? (
             <p className="text-14-r text-gray-400">이번 주에 반응이 많은 글이 아직 없어요.</p>
           ) : (
-            hot.map((post, index) => <PostCard key={post.id} post={post} rank={index + 1} />)
+            hot.map((post, index) => <PostCard key={post.id} post={post} rank={index + 1} fromLoungeId={loungeId} />)
           )}
         </aside>
       </div>
