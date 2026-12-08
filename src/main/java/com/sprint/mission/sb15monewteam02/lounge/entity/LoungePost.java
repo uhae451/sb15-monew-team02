@@ -71,6 +71,10 @@ public class LoungePost {
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt;
 
+  // 작성자가 제목·내용을 고친 시각 (고친 적 없으면 null)
+  @Column(name = "edited_at")
+  private Instant editedAt;
+
   private LoungePost(Article article, UUID userId, String title, String content) {
     this.article = article;
     this.userId = userId;
@@ -92,6 +96,13 @@ public class LoungePost {
 
   public void delete() {
     deleted = true;
+  }
+
+  // 제목·내용만 고친다. 인용 기사·올린 라운지·투표는 그대로
+  public void edit(String title, String content) {
+    this.title = requireText(title, MAX_TITLE_LENGTH, "title");
+    this.content = requireText(content, MAX_CONTENT_LENGTH, "content");
+    this.editedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
   }
 
   private static String requireText(String value, int maxLength, String field) {
