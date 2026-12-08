@@ -13,9 +13,10 @@ const PADDING = { top: 48, right: 24, bottom: 40, left: 56 };
 const PLOT_WIDTH = WIDTH - PADDING.left - PADDING.right;
 const PLOT_HEIGHT = HEIGHT - PADDING.top - PADDING.bottom;
 
-/* Y축 눈금: 최댓값을 4칸 안팎으로 나누는 보기 좋은 간격(1·2·5 × 10^n) */
+/* Y축 눈금: 최댓값을 4칸 안팎으로 나누는 보기 좋은 간격(1·2·5 × 10^n)
+   구독자 수는 정수이므로 간격은 최소 1명 (최댓값이 4명 이하면 0~4 고정) */
 function buildYTicks(maxValue: number): number[] {
-  if (maxValue <= 0) return [0, 1, 2, 3, 4];
+  if (maxValue <= 4) return [0, 1, 2, 3, 4];
   const rough = maxValue / 4;
   const magnitude = 10 ** Math.floor(Math.log10(rough));
   const step =

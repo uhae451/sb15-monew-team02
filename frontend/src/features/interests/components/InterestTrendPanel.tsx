@@ -65,7 +65,7 @@ function ChangeRate({ item }: { item: InterestTrendItem }) {
         rising ? "text-red-500" : "text-blue-500"
       }`}
     >
-      {rising ? "▲" : "▼"} {Math.abs(item.changeRate)}%
+      {rising ? "▲" : "▼"} {Math.abs(item.changeRate).toFixed(1)}%
       {item.previousEstimated && (
         <span className="rounded px-1 text-[10px] leading-4 bg-gray-100 text-gray-500">
           추정
