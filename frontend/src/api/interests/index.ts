@@ -122,3 +122,15 @@ export async function acceptInterestRecommendation(
   return data;
 }
 
+
+/* 모뉴 트렌드: 관심사별 구독자 수 추이와 상승률 상위 관심사 */
+export async function getInterestTrends(
+  unit: T.InterestTrendUnit,
+  signal?: AbortSignal,
+): Promise<T.InterestTrendResponse> {
+  const { data } = await http.get<T.InterestTrendResponse>("/interests/trends", {
+    params: { unit },
+    signal,
+  });
+  return data;
+}

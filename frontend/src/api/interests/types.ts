@@ -153,3 +153,37 @@ export type AcceptRecommendationResponse = {
   addedKeywords: string[];
 };
 
+
+/* 모뉴 트렌드 조회 단위: 1d(하루 간격, 전일 대비) / 7d(7일 간격, 7일 전 대비) */
+export type InterestTrendUnit = "1d" | "7d";
+
+/* 모뉴 트렌드 차트의 점 1개 (estimated: 일별 기록이 없어 현재 구독 기준으로 추정한 값) */
+export type InterestTrendPoint = {
+  date: string;
+  subscriberCount: number;
+  estimated: boolean;
+};
+
+/* 모뉴 트렌드 구간: 상승률 상위(TOP) / 하위(BOTTOM) */
+export type InterestTrendGroup = "TOP" | "BOTTOM";
+
+/* 모뉴 트렌드 - 구독자 상승률 상위 2개·하위 2개 관심사 (rank는 전체 순위) */
+export type InterestTrendItem = {
+  rank: number;
+  group: InterestTrendGroup;
+  interestId: InterestId;
+  name: string;
+  currentSubscriberCount: number;
+  previousSubscriberCount: number;
+  previousEstimated: boolean;
+  /* 기준일 구독자가 0명이면 null */
+  changeRate: number | null;
+  points: InterestTrendPoint[];
+};
+
+/* 모뉴 트렌드 조회 - 응답 */
+export type InterestTrendResponse = {
+  unit: InterestTrendUnit;
+  dates: string[];
+  interests: InterestTrendItem[];
+};

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import SelectBox from "@/shared/components/SelectBox";
 import InterestCard from "@/features/interests/components/InterestCard";
 import RecommendedInterestCard from "@/features/interests/components/RecommendedInterestCard";
+import InterestTrendPanel from "@/features/interests/components/InterestTrendPanel";
 import { useAuthInfo } from "@/features/auth/hooks/useAuthInfo";
 import {
   acceptInterestRecommendation,
@@ -61,6 +62,9 @@ export default function InterestsPage() {
     useState(false);
   const [isRecommendationHidden, setIsRecommendationHidden] = useState(false);
   const fadeOutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 구독자 수가 바뀌는 동작(구독·구독 취소·관심사 등록·추천 수락) 후 모뉴 트렌드를 다시 조회하기 위한 값
+  const [trendRefreshKey, setTrendRefreshKey] = useState(0);
+  const refreshTrend = () => setTrendRefreshKey((prev) => prev + 1);
 
   const sortOptions = ["이름", "구독자수"];
   const orderOptions = ["내림차순", "오름차순"];
@@ -272,6 +276,8 @@ export default function InterestsPage() {
           : `'${result.interest.name}' 관심사를 구독했습니다.`,
       );
 
+      refreshTrend();
+
       // 수락 즉시 fade-out 후 현재 페이지 방문 동안 숨김 (다시 관심사 목록에 진입하면 재노출)
       setIsRecommendationFadingOut(true);
       fadeOutTimerRef.current = setTimeout(() => {
@@ -350,6 +356,7 @@ export default function InterestsPage() {
             : interest,
         ),
       );
+      refreshTrend();
       if (!isRecommendationFadingOut && !isRecommendationHidden) {
         fetchRecommendations();
       }
@@ -365,6 +372,7 @@ export default function InterestsPage() {
       await addInterest(data);
 
       fetchInitialData();
+      refreshTrend();
       if (!isRecommendationFadingOut && !isRecommendationHidden) {
         fetchRecommendations();
       }
@@ -536,6 +544,7 @@ export default function InterestsPage() {
           </div>
           <SearchBar width="w-[304px]" onSearch={handleSearch} />
         </div>
+        <InterestTrendPanel refreshKey={trendRefreshKey} />
         <div className="mt-4 min-w-2xs">
           {listItems.length === 0 ? (
             <div className="flex justify-center items-center min-h-[200px] mt-30">
