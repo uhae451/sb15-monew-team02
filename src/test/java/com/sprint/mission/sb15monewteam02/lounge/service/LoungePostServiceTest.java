@@ -1,5 +1,6 @@
 package com.sprint.mission.sb15monewteam02.lounge.service;
 
+import com.sprint.mission.sb15monewteam02.lounge.dto.LoungePostUpdateRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -213,5 +214,33 @@ class LoungePostServiceTest extends LoungeTestSupport {
         .setParameter("at", createdAt).setParameter("id", id).executeUpdate();
     flushAndClear();
     return id;
+  }
+
+  @Test
+  void 작성자만_글의_제목과_내용을_고칠_수_있다() {
+    UUID postId = loungePostService.create(author, postRequest(article, List.of(ai, chip))).id();
+
+    assertThatThrownBy(() -> loungePostService.update(postId, reader, new LoungePostUpdateRequest("남의 글", "내용")))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.ACCESS_DENIED);
+
+    LoungePostResponse updated = loungePostService.update(postId, author, new LoungePostUpdateRequest("고친 제목", "고친 내용"));
+
+    assertThat(updated.title()).isEqualTo("고친 제목");
+    assertThat(updated.content()).isEqualTo("고친 내용");
+    assertThat(updated.editedAt()).isNotNull();
+    assertThat(updated.lounges()).extracting(LoungeTagResponse::id).containsExactlyInAnyOrder(ai.getId(), chip.getId());
+    flushAndClear();
+    assertThat(loungePostService.get(postId, reader).title()).isEqualTo("고친 제목");
+  }
+
+  @Test
+  void 지운_글은_고칠_수_없다() {
+    UUID postId = loungePostService.create(author, postRequest(article, List.of(ai))).id();
+    loungePostService.delete(postId, author);
+
+    assertThatThrownBy(() -> loungePostService.update(postId, author, new LoungePostUpdateRequest("제목", "내용")))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.RESOURCE_NOT_FOUND);
   }
 }

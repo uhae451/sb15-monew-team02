@@ -99,6 +99,8 @@ export type LoungePost = {
   /* 글 상세에서만 채워진다 */
   poll: Poll | null;
   createdAt: string;
+  /* 제목·내용을 고친 시각 (고친 적 없으면 null) */
+  editedAt: string | null;
 };
 
 export type LoungePostPage = {
@@ -135,6 +137,8 @@ export type PostComment = {
   content: string | null;
   deleted: boolean;
   createdAt: string;
+  /* 제목·내용을 고친 시각 (고친 적 없으면 null) */
+  editedAt: string | null;
 };
 
 export type PostLike = {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createPostComment, deletePostComment, getPostComments } from "@/api/lounges";
+import { createPostComment, deletePostComment, getPostComments, updatePostComment } from "@/api/lounges";
 import type { PostComment } from "@/api/lounges/types";
 import Button from "@/shared/components/button/Button";
 import { formatTimeAgo } from "@/shared/utils/formatTimeAgo";
@@ -12,13 +12,20 @@ type Props = {
   onCountChange: (delta: number) => void;
 };
 
-/* 댓글 · 답글(1단계까지) */
+const COMMENT_MAX_LENGTH = 500;
+// 여러 줄 입력칸: Enter는 줄바꿈, 등록은 버튼으로만
+const TEXTAREA_CLASS =
+  "flex-1 min-h-[72px] resize-y rounded-[10px] border border-gray-200 px-3 py-2 text-14-r outline-none focus:border-cyan-500";
+
+/* 댓글 · 답글(1단계까지). 작성자는 고치고 지울 수 있다 */
 export default function PostComments({ postId, userId, onCountChange }: Props) {
   const [comments, setComments] = useState<PostComment[]>([]);
   const [content, setContent] = useState("");
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyContent, setReplyContent] = useState("");
   const [version, setVersion] = useState(0);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editContent, setEditContent] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -47,6 +54,22 @@ export default function PostComments({ postId, userId, onCountChange }: Props) {
     }
   };
 
+  const startEdit = (comment: PostComment) => {
+    setEditingId(comment.id);
+    setEditContent(comment.content ?? "");
+  };
+
+  const saveEdit = async (commentId: string) => {
+    if (!editContent.trim()) return;
+    try {
+      const updated = await updatePostComment(commentId, { content: editContent.trim() });
+      setComments((prev) => prev.map((comment) => (comment.id === commentId ? { ...comment, ...updated } : comment)));
+      setEditingId(null);
+    } catch (error) {
+      toastApiError(error);
+    }
+  };
+
   const remove = async (commentId: string) => {
     try {
       await deletePostComment(commentId);
@@ -70,30 +93,64 @@ export default function PostComments({ postId, userId, onCountChange }: Props) {
             {isReply && <span>↳</span>}
             <span className="text-14-sb text-gray-800">{comment.author.nickname}</span>
             <span>{formatTimeAgo(comment.createdAt)}</span>
+            {comment.editedAt && <span>(수정됨)</span>}
           </div>
-          <p className="text-14-r text-gray-800 whitespace-pre-line">{comment.content}</p>
-          <div className="flex gap-3 text-12-m text-gray-500">
-            {!isReply && (
-              <button type="button" onClick={() => setReplyTo(replyTo === comment.id ? null : comment.id)}>
-                답글
-              </button>
-            )}
-            {comment.author.id === userId && (
-              <button type="button" onClick={() => void remove(comment.id)}>
-                삭제
-              </button>
-            )}
-          </div>
+          {editingId === comment.id ? (
+            <div className="flex flex-col gap-2">
+              <textarea
+                value={editContent}
+                onChange={(e) => setEditContent(e.target.value)}
+                maxLength={COMMENT_MAX_LENGTH}
+                aria-label="댓글 수정"
+                className={TEXTAREA_CLASS}
+                autoFocus
+              />
+              <div className="flex justify-end gap-2">
+                <Button size="sm" variant="secondary" className="px-4" onClick={() => setEditingId(null)}>
+                  취소
+                </Button>
+                <Button
+                  size="sm"
+                  className="px-4"
+                  disabled={!editContent.trim()}
+                  onClick={() => void saveEdit(comment.id)}
+                >
+                  저장
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-14-r text-gray-800 whitespace-pre-line">{comment.content}</p>
+          )}
+          {editingId !== comment.id && (
+            <div className="flex gap-3 text-12-m text-gray-500">
+              {!isReply && (
+                <button type="button" onClick={() => setReplyTo(replyTo === comment.id ? null : comment.id)}>
+                  답글
+                </button>
+              )}
+              {comment.author.id === userId && (
+                <>
+                  <button type="button" onClick={() => startEdit(comment)}>
+                    수정
+                  </button>
+                  <button type="button" onClick={() => void remove(comment.id)}>
+                    삭제
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </>
       )}
       {replyTo === comment.id && (
-        <div className="flex gap-2 pt-2 pl-8">
-          <input
+        <div className="flex items-end gap-2 pt-2 pl-8">
+          <textarea
             value={replyContent}
             onChange={(e) => setReplyContent(e.target.value)}
-            maxLength={500}
+            maxLength={COMMENT_MAX_LENGTH}
             placeholder="답글을 입력하세요"
-            className="flex-1 rounded-[10px] border border-gray-200 px-3 text-14-r h-[40px]"
+            className={TEXTAREA_CLASS}
           />
           <Button size="sm" className="px-4" onClick={() => void submit(replyContent, comment.id)}>
             등록
@@ -106,13 +163,13 @@ export default function PostComments({ postId, userId, onCountChange }: Props) {
   return (
     <section className="flex flex-col rounded-[12px] border border-gray-200 bg-white p-5">
       <h3 className="text-16-sb text-gray-900">댓글</h3>
-      <div className="flex gap-2 py-3">
-        <input
+      <div className="flex items-end gap-2 py-3">
+        <textarea
           value={content}
           onChange={(e) => setContent(e.target.value)}
-          maxLength={500}
+          maxLength={COMMENT_MAX_LENGTH}
           placeholder="댓글을 입력하세요"
-          className="flex-1 rounded-[10px] border border-gray-200 px-3 text-14-r h-[40px]"
+          className={TEXTAREA_CLASS}
         />
         <Button size="sm" className="px-4" onClick={() => void submit(content, null)}>
           등록

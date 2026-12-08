@@ -1,19 +1,21 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { deletePost, getPost, likePost, unlikePost } from "@/api/lounges";
+import { deletePost, getPost, likePost, unlikePost, updatePost } from "@/api/lounges";
 import type { LoungePost } from "@/api/lounges/types";
 import PollView from "@/features/lounges/components/PollView";
 import PostComments from "@/features/lounges/components/PostComments";
+import Button from "@/shared/components/button/Button";
 import { useAuthInfo } from "@/features/auth/hooks/useAuthInfo";
 import { formatTimeAgo } from "@/shared/utils/formatTimeAgo";
 import { toastApiError } from "@/shared/utils/toastApiError";
 
-/* 글 상세: 게시된 라운지, 인용 기사, 투표, 좋아요, 댓글·답글 */
+/* 글 상세: 게시된 라운지, 인용 기사, 투표, 좋아요, 댓글·답글. 작성자는 제목·내용을 고치고 지울 수 있다 */
 export default function LoungePostPage() {
   const { postId = "" } = useParams();
   const { userId } = useAuthInfo();
   const navigate = useNavigate();
   const [post, setPost] = useState<LoungePost | null>(null);
+  const [editing, setEditing] = useState<{ title: string; content: string } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -31,6 +33,17 @@ export default function LoungePostPage() {
     try {
       const result = post.likedByMe ? await unlikePost(post.id) : await likePost(post.id);
       setPost({ ...post, likeCount: result.likeCount, likedByMe: result.likedByMe });
+    } catch (error) {
+      toastApiError(error);
+    }
+  };
+
+  const saveEdit = async () => {
+    if (!editing || !editing.title.trim() || !editing.content.trim()) return;
+    try {
+      const updated = await updatePost(post.id, { title: editing.title.trim(), content: editing.content.trim() });
+      setPost({ ...post, title: updated.title, content: updated.content, editedAt: updated.editedAt });
+      setEditing(null);
     } catch (error) {
       toastApiError(error);
     }
@@ -60,14 +73,34 @@ export default function LoungePostPage() {
             </Link>
           ))}
         </div>
-        <h1 className="text-24-b text-gray-900">{post.title}</h1>
+        {editing ? (
+          <input
+            value={editing.title}
+            onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+            maxLength={100}
+            aria-label="제목 수정"
+            className="h-[48px] rounded-[10px] border border-gray-200 px-3 text-20-b text-gray-900 outline-none focus:border-cyan-500"
+          />
+        ) : (
+          <h1 className="text-24-b text-gray-900">{post.title}</h1>
+        )}
         <div className="flex items-center gap-3 text-14-m text-gray-500">
           <span className="text-gray-800">{post.author.nickname}</span>
           <span>{formatTimeAgo(post.createdAt)}</span>
-          {post.author.id === userId && (
-            <button type="button" className="ml-auto text-12-m text-gray-500 hover:text-error" onClick={() => void remove()}>
-              삭제
-            </button>
+          {post.editedAt && <span>(수정됨)</span>}
+          {post.author.id === userId && !editing && (
+            <div className="ml-auto flex gap-3 text-12-m">
+              <button
+                type="button"
+                className="text-gray-500 hover:text-cyan-600"
+                onClick={() => setEditing({ title: post.title, content: post.content })}
+              >
+                수정
+              </button>
+              <button type="button" className="text-gray-500 hover:text-error" onClick={() => void remove()}>
+                삭제
+              </button>
+            </div>
           )}
         </div>
         <a
@@ -80,7 +113,34 @@ export default function LoungePostPage() {
           <span className="text-16-sb text-gray-900">{post.article.title}</span>
           <span className="text-14-r text-gray-600 line-clamp-2">{post.article.summary}</span>
         </a>
-        <p className="text-16-r text-gray-800 whitespace-pre-line">{post.content}</p>
+        {editing ? (
+          <div className="flex flex-col gap-2">
+            <textarea
+              value={editing.content}
+              onChange={(e) => setEditing({ ...editing, content: e.target.value })}
+              maxLength={2000}
+              rows={8}
+              aria-label="내용 수정"
+              className="resize-y rounded-[10px] border border-gray-200 px-3 py-2 text-16-r text-gray-800 outline-none focus:border-cyan-500"
+            />
+            <p className="text-12-m text-gray-400">인용 기사, 올린 라운지, 투표는 바꿀 수 없어요.</p>
+            <div className="flex justify-end gap-2">
+              <Button size="sm" variant="secondary" className="w-[90px]" onClick={() => setEditing(null)}>
+                취소
+              </Button>
+              <Button
+                size="sm"
+                className="w-[90px]"
+                disabled={!editing.title.trim() || !editing.content.trim()}
+                onClick={() => void saveEdit()}
+              >
+                저장
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <p className="text-16-r text-gray-800 whitespace-pre-line">{post.content}</p>
+        )}
         <button
           type="button"
           onClick={() => void toggleLike()}

@@ -89,3 +89,48 @@ export async function deleteInterestSubscription(
 export async function deleteInterest(interestId: InterestId, signal?: AbortSignal): Promise<void> {
   await http.delete<void>(`/interests/${interestId}`, { signal });
 }
+
+/* 온톨로지 기반 추천 관심사 조회 */
+export async function getInterestRecommendations(
+  params: T.GetInterestRecommendationsParams,
+  requestUserId: UserId,
+  signal?: AbortSignal,
+): Promise<T.InterestRecommendationResponse> {
+  const { data } = await http.get<T.InterestRecommendationResponse>(
+    "/interests/recommendations",
+    {
+      params,
+      headers: { "Monew-Request-User-ID": requestUserId },
+      signal,
+    },
+  );
+  return data;
+}
+
+/* 추천 관심사 수락 (이미 존재하면 구독, 없으면 관심사 추가 후 구독) */
+export async function acceptInterestRecommendation(
+  body: T.AcceptRecommendationBody,
+  requestUserId: UserId,
+): Promise<T.AcceptRecommendationResponse> {
+  const { data } = await http.post<T.AcceptRecommendationResponse>(
+    "/interests/recommendations/accept",
+    body,
+    {
+      headers: { "Monew-Request-User-ID": requestUserId },
+    },
+  );
+  return data;
+}
+
+
+/* 모뉴 트렌드: 관심사별 구독자 수 추이와 상승률 상위 관심사 */
+export async function getInterestTrends(
+  unit: T.InterestTrendUnit,
+  signal?: AbortSignal,
+): Promise<T.InterestTrendResponse> {
+  const { data } = await http.get<T.InterestTrendResponse>("/interests/trends", {
+    params: { unit },
+    signal,
+  });
+  return data;
+}

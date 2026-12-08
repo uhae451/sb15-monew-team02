@@ -7,6 +7,7 @@ import com.sprint.mission.sb15monewteam02.common.exception.BusinessException;
 import com.sprint.mission.sb15monewteam02.common.exception.ErrorCode;
 import com.sprint.mission.sb15monewteam02.lounge.dto.LoungePostCreateRequest;
 import com.sprint.mission.sb15monewteam02.lounge.dto.LoungePostResponse;
+import com.sprint.mission.sb15monewteam02.lounge.dto.LoungePostUpdateRequest;
 import com.sprint.mission.sb15monewteam02.lounge.dto.PollCreateRequest;
 import com.sprint.mission.sb15monewteam02.lounge.dto.PopularPeriod;
 import com.sprint.mission.sb15monewteam02.lounge.entity.Lounge;
@@ -83,6 +84,20 @@ public class LoungePostService {
   @Transactional(readOnly = true)
   public LoungePostResponse get(UUID postId, UUID userId) {
     return assembler.toDetail(findActive(postId), userId, now());
+  }
+
+  // 작성자만 제목·내용을 고칠 수 있다.
+  public LoungePostResponse update(UUID postId, UUID userId, LoungePostUpdateRequest request) {
+    LoungePost post = findActive(postId);
+    if (!post.isWrittenBy(userId)) {
+      throw LoungeErrors.forbidden("only the author can edit the post");
+    }
+    try {
+      post.edit(request.title(), request.content());
+    } catch (IllegalArgumentException e) {
+      throw LoungeErrors.invalid(e.getMessage());
+    }
+    return assembler.toDetail(post, userId, now());
   }
 
   // 작성자만 삭제할 수 있다. 글은 논리 삭제하고 라운지 글 수를 줄인다.
