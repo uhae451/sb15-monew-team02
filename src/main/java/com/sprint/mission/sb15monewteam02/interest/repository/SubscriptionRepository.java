@@ -1,6 +1,7 @@
 package com.sprint.mission.sb15monewteam02.interest.repository;
 
 import com.sprint.mission.sb15monewteam02.interest.entity.Subscription;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -8,12 +9,20 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
 public interface SubscriptionRepository extends JpaRepository<Subscription, UUID> {
 
     boolean existsByInterestIdAndUserId(UUID interestId, UUID userId);
+
+    Optional<Subscription> findByInterestIdAndUserId(UUID interestId, UUID userId);
+
+    // 추천 시드 구성용: 사용자가 구독 중인 관심사와 키워드를 쿼리 1번으로 함께 조회 (N+1 방지)
+    @EntityGraph(attributePaths = {"interest", "interest.keywords"})
+    List<Subscription> findAllByUserId(UUID userId);
 
     // 사용자의 구독 목록을 최근 구독순으로 조회 (관심사·키워드를 함께 가져와 N+1 방지, 같은 시각이면 id로 순서 고정)
     @Query("""

@@ -1,0 +1,280 @@
+# news-interest-ontology.yaml
+topics:
+  # ==========================================
+  # 1. IT / 과학
+  # ==========================================
+  - id: IT_SCIENCE
+    name: "IT/과학"
+    aliases: ["IT", "테크", "기술", "과학기술"]
+    children:
+      - id: SOFTWARE_DEV
+        name: "소프트웨어/개발"
+        aliases: ["개발", "코딩", "프로그래밍"]
+        children:
+          - id: BACKEND
+            name: "백엔드"
+            aliases: ["서버", "서버개발", "스프링", "자바"]
+            children:
+              - id: CONCURRENCY
+                name: "동시성"
+                aliases: ["멀티스레드", "락"]
+              - id: TRAFFIC
+                name: "트래픽"
+                aliases: ["대용량 트래픽", "부하분산"]
+              - id: DATABASE
+                name: "데이터베이스"
+                aliases: ["DB", "SQL", "NoSQL"]
+          - id: FRONTEND
+            name: "프론트엔드"
+            aliases: ["웹개발", "리액트", "자바스크립트"]
+          - id: DEV_EDUCATION
+            name: "개발자 교육"
+            aliases: ["부트캠프", "국비지원"]
+            children:
+              - id: CODEIT
+                name: "코드잇"
+                aliases: ["코드잇 스프린트"]
+              - id: SSAFY
+                name: "싸피"
+                aliases: ["새피", "SSAFY", "삼성청년SW아카데미"]
+              - id: LIKELION
+                name: "멋쟁이사자처럼"
+                aliases: ["멋사"]
+              - id: SW_MAESTRO
+                name: "소프트웨어마에스트로"
+                aliases: ["소마"]
+      - id: AI_DATA
+        name: "인공지능/데이터"
+        aliases: ["AI", "빅데이터", "머신러닝"]
+        children:
+          - id: GENERATIVE_AI
+            name: "생성형 AI"
+            aliases: ["LLM", "챗GPT", "제미나이", "클로드"]
+          - id: DATA_ENGINEERING
+            name: "데이터 엔지니어링"
+            aliases: ["데이터 파이프라인", "분산처리"]
+      - id: SEMICONDUCTOR_HW
+        name: "반도체/하드웨어"
+        aliases: ["반도체", "칩셋", "모바일"]
+        children:
+          - id: MEMORY_CHIP
+            name: "메모리 반도체"
+            aliases: ["HBM", "D램", "삼성전자", "SK하이닉스"]
+          - id: SMARTPHONE
+            name: "스마트폰"
+            aliases: ["갤럭시", "아이폰", "애플"]
+      - id: SECURITY
+        name: "보안/해킹"
+        aliases: ["사이버보안", "개인정보유출", "랜섬웨어"]
+      - id: BASIC_SCIENCE
+        name: "기초과학/우주"
+        aliases: ["과학", "물리학", "우주항공", "나사", "누리호"]
+
+  # ==========================================
+  # 2. 경제 / 금융
+  # ==========================================
+  - id: ECONOMY
+    name: "경제"
+    aliases: ["비즈니스", "금융", "재테크"]
+    children:
+      - id: INVESTMENT
+        name: "투자"
+        aliases: ["자산관리", "재테크"]
+        children:
+          - id: STOCK
+            name: "주식"
+            aliases: ["증시", "코스피", "코스닥", "나스닥", "서학개미"]
+          - id: CRYPTO
+            name: "암호화폐"
+            aliases: ["가상자산", "코인", "비트코인", "이더리움"]
+          - id: ETF_FUND
+            name: "ETF/펀드"
+            aliases: ["배당주", "연금저축", "ISA"]
+      - id: REAL_ESTATE
+        name: "부동산"
+        aliases: ["아파트", "청약", "전세", "재건축", "집값"]
+      - id: MACRO_ECONOMY
+        name: "거시경제"
+        aliases: ["금리", "환율", "물가", "인플레이션", "한국은행", "연준"]
+      - id: INDUSTRY_CORP
+        name: "산업/기업"
+        aliases: ["대기업", "스타트업", "실적발표", "M&A"]
+        children:
+          - id: AUTOMOTIVE
+            name: "자동차/모빌리티"
+            aliases: ["전기차", "자율주행", "현대차", "테슬라"]
+          - id: RETAIL_COMMERCE
+            name: "유통/이커머스"
+            aliases: ["쿠팡", "배달앱", "편의점", "백화점"]
+
+  # ==========================================
+  # 3. 정치 / 행정
+  # ==========================================
+  - id: POLITICS
+    name: "정치"
+    aliases: ["국회", "정부", "행정"]
+    children:
+      - id: NATIONAL_ASSEMBLY
+        name: "국회/정당"
+        aliases: ["여당", "야당", "법안", "국정감사"]
+      - id: PRESIDENCY_POLICY
+        name: "대통령실/정책"
+        aliases: ["국정과제", "규제개혁", "예산안"]
+      - id: DIPLOMACY_DEFENSE
+        name: "외교/국방"
+        aliases: ["안보", "군사", "한미동맹", "북한"]
+      - id: ELECTION
+        name: "선거/여론"
+        aliases: ["총선", "대선", "지방선거", "지지율"]
+
+  # ==========================================
+  # 4. 사회 / 법률
+  # ==========================================
+  - id: SOCIETY
+    name: "사회"
+    aliases: ["사건사고", "시사"]
+    children:
+      - id: LAW_JUSTICE
+        name: "법률/사법"
+        aliases: ["법원", "재판", "판결"]
+        children:
+          - id: CONSTITUTION
+            name: "헌법"
+            aliases: ["헌법재판소", "헌재", "위헌"]
+          - id: PROSECUTION_POLICE
+            name: "수사기관"
+            aliases: ["검찰", "경찰", "공소청", "공수처"]
+      - id: LABOR_JOBS
+        name: "노동/취업"
+        aliases: ["채용", "최저임금", "노조", "직장인", "이직"]
+      - id: EDUCATION
+        name: "교육/입시"
+        aliases: ["수능", "대학", "의대증원", "사교육"]
+      - id: ENVIRONMENT_WEATHER
+        name: "환경/기후"
+        aliases: ["기후변화", "미세먼지", "탄소중립", "날씨"]
+      - id: WELFARE_DEMOGRAPHICS
+        name: "복지/인구"
+        aliases: ["저출생", "고령화", "국민연금", "건강보험"]
+
+  # ==========================================
+  # 5. 연예 / 엔터테인먼트
+  # ==========================================
+  - id: ENTERTAINMENT
+    name: "연예"
+    aliases: ["연예인", "엔터", "방송"]
+    children:
+      - id: KPOP_MUSIC
+        name: "음악/아이돌"
+        aliases: ["케이팝", "K-POP", "가수", "음원"]
+        children:
+          - id: GIRL_GROUP
+            name: "걸그룹"
+            aliases: ["에스파", "아이브", "카리나", "윈터", "장원영"]
+          - id: BOY_GROUP
+            name: "보이그룹"
+            aliases: ["방탄소년단", "세븐틴", "스트레이키즈"]
+      - id: DRAMA_MOVIE
+        name: "드라마/영화"
+        aliases: ["OTT", "넷플릭스", "박스오피스", "배우"]
+      - id: VARIETY_YOUTUBE
+        name: "예능/유튜브"
+        aliases: ["유튜브", "크리에이터", "인플루언서", "예능프로그램", "쇼츠"]
+      - id: SUBCULTURE
+        name: "애니메이션/웹툰"
+        aliases: ["애니", "만화", "웹툰", "진격의 거인", "진격거", "주술회전"]
+
+  # ==========================================
+  # 6. 스포츠
+  # ==========================================
+  - id: SPORTS
+    name: "스포츠"
+    aliases: ["체육", "경기"]
+    children:
+      - id: BASEBALL
+        name: "야구"
+        aliases: ["KBO", "프로야구", "MLB", "메이저리그"]
+      - id: FOOTBALL
+        name: "축구"
+        aliases: ["K리그", "EPL", "프리미어리그", "챔피언스리그", "국가대표"]
+      - id: ESPORTS
+        name: "e스포츠"
+        aliases: ["롤", "LCK", "페이커", "게임대회"]
+      - id: BASKETBALL_VOLLEYBALL
+        name: "농구/배구"
+        aliases: ["KBL", "NBA", "V리그"]
+
+  # ==========================================
+  # 7. 생활 / 문화
+  # ==========================================
+  - id: LIFESTYLE
+    name: "생활/문화"
+    aliases: ["라이프스타일", "트렌드"]
+    children:
+      - id: FOOD_COOKING
+        name: "음식/요리"
+        aliases: ["맛집", "레시피", "카페", "디저트"]
+        children:
+          - id: SNACKS
+            name: "간식"
+            aliases: ["사탕", "초콜릿", "키세스 초콜릿", "과자"]
+          - id: HOME_COOKING
+            name: "홈쿠킹/배달"
+            aliases: ["치킨", "김치찌개", "베이킹", "크루아상"]
+      - id: HEALTH_FITNESS
+        name: "건강/운동"
+        aliases: ["다이어트", "헬스", "러닝", "의료", "식단"]
+      - id: TRAVEL_LEISURE
+        name: "여행/레저"
+        aliases: ["해외여행", "국내여행", "항공권", "캠핑"]
+      - id: DATING_PSYCHOLOGY
+        name: "연애/심리"
+        aliases: ["연애", "결혼", "인간관계", "심리학", "MBTI"]
+      - id: GAME_HOBBY
+        name: "게임/취미"
+        aliases: ["콘솔게임", "모바일게임", "닌텐도", "포켓몬", "독서"]
+
+  # ==========================================
+  # 8. 세계 / 국제
+  # ==========================================
+  - id: WORLD
+    name: "세계/국제"
+    aliases: ["해외뉴스", "글로벌", "국제정세"]
+    children:
+      - id: US_AMERICAS
+        name: "미국/미주"
+        aliases: ["미국", "백악관", "실리콘밸리", "월스트리트"]
+      - id: ASIA
+        name: "아시아"
+        aliases: ["중국", "일본", "동남아", "인도"]
+      - id: EUROPE_MIDDLE_EAST
+        name: "유럽/중동"
+        aliases: ["EU", "우크라이나", "중동분쟁", "국제유가"]
+
+# ==========================================
+# 대주제 및 중주제 간 교차 연관 관계 (Cross Relations)
+# ==========================================
+cross_relations:
+  # IT/과학 <-> 경제/사회/문화 연결
+  - { from: AI_DATA, to: SEMICONDUCTOR_HW, weight: 0.90 }
+  - { from: SOFTWARE_DEV, to: LABOR_JOBS, weight: 0.80 }         # 개발자 <-> 취업/채용
+  - { from: IT_SCIENCE, to: US_AMERICAS, weight: 0.75 }          # IT <-> 실리콘밸리/미국
+  - { from: GAME_HOBBY, to: ESPORTS, weight: 0.90 }              # 게임 <-> e스포츠
+  - { from: GAME_HOBBY, to: SUBCULTURE, weight: 0.85 }           # 게임 <-> 애니/웹툰
+
+  # 경제 <-> 정치/사회/세계 연결
+  - { from: MACRO_ECONOMY, to: REAL_ESTATE, weight: 0.85 }       # 금리/물가 <-> 부동산
+  - { from: MACRO_ECONOMY, to: INVESTMENT, weight: 0.90 }        # 금리/환율 <-> 투자
+  - { from: STOCK, to: CRYPTO, weight: 0.80 }                    # 주식 <-> 암호화폐
+  - { from: ECONOMY, to: PRESIDENCY_POLICY, weight: 0.75 }       # 경제 <-> 정부 정책
+  - { from: MACRO_ECONOMY, to: US_AMERICAS, weight: 0.85 }       # 거시경제 <-> 미국 연준
+
+  # 연예 <-> 생활/문화 연결
+  - { from: ENTERTAINMENT, to: VARIETY_YOUTUBE, weight: 0.90 }   # 연예인 <-> 유튜브
+  - { from: VARIETY_YOUTUBE, to: DATING_PSYCHOLOGY, weight: 0.75 } # 유튜브/예능 <-> 연애/심리
+  - { from: FOOD_COOKING, to: HEALTH_FITNESS, weight: 0.80 }     # 음식/요리 <-> 다이어트/건강
+
+  # 정치 <-> 사회/세계 연결
+  - { from: NATIONAL_ASSEMBLY, to: LAW_JUSTICE, weight: 0.85 }   # 국회/법안 <-> 법률/사법
+  - { from: DIPLOMACY_DEFENSE, to: WORLD, weight: 0.90 }         # 외교/국방 <-> 국제정세
+  - { from: ENVIRONMENT_WEATHER, to: BASIC_SCIENCE, weight: 0.75 } # 기후변화 <-> 과학
