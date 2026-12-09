@@ -1,4 +1,4 @@
-# 2조 - 모뉴 MONEW
+<img width="8191" height="3232" alt="1-1" src="https://github.com/user-attachments/assets/a7ddb188-5da0-4913-837b-b4f925cefa28" /># 2조 - 모뉴 MONEW
 
 > 팀 협업 문서: (TODO: Notion / Trello 링크)
 
@@ -212,11 +212,12 @@ PostgreSQL과 MongoDB를 함께 활용하며, AWS S3 기반 기사 백업 및 �
 
 ## ER 다이어그램
 
-(TODO: PostgreSQL ERD 이미지 또는 Mermaid 다이어그램)
-
-(TODO: MongoDB 활동 내역 문서 구조 및 원본 데이터와의 연결 방식)
-
-엔티티 관계, 삭제 정책, 기사 중복 판단 기준을 합의한 뒤 반영합니다.
+1. 핵심 뉴스 · 사용자 · 관심사 · 댓글 · 알림 · 북마크
+   <img width="8191" height="3232" alt="1-1" src="https://github.com/user-attachments/assets/c9b62215-94cf-47eb-8166-7463fe05c256" />
+2. 라운지 · 투표 도메인
+   <img width="8192" height="6867" alt="2-1" src="https://github.com/user-attachments/assets/73ed7894-efb5-4009-a5b6-1097ecdbc598" />
+3. MongoDB 활동 내역 & Spring Batch 메타데이터
+   <img width="8192" height="6787" alt="3-1" src="https://github.com/user-attachments/assets/815368f5-2e37-40e6-8726-7b41294be2a6" />
 
 ## 파일 구조
 
