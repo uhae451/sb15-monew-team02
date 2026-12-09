@@ -10,7 +10,7 @@
 | 이대원 | [Oneday04](https://github.com/Oneday04) | 관심사 및 구독 |
 | 최주영 | [ohkr1123-commits](https://github.com/ohkr1123-commits) | 뉴스 기사 및 뉴스 수집, 마이페이지 및 개인 기사 보관함 |
 | 최태민 | [ctm0522](https://github.com/ctm0522) | 댓글 및 좋아요 |
-| 김현수 | [uhae451-wq](https://github.com/uhae451-wq) | 알림 및 기사 백업·복구 |
+| 김현수 | [uhae451-wq](https://github.com/uhae451-wq) | 알림 및 기사 백업·복구, 라운지, AWS 배포 |
 
 ## 프로젝트 소개
 
@@ -35,7 +35,8 @@ PostgreSQL과 MongoDB를 함께 활용하며, AWS S3 기반 기사 백업 및 �
 | 뉴스 수집 | Naver API 및 RSS 연동, 주기적 수집, 중복 수집 방지 |
 | 댓글 관리 | 댓글 등록·수정·삭제, 좋아요 및 좋아요 취소 |
 | 활동 내역 관리 | MongoDB를 활용한 사용자 활동 내역 저장 및 조회 최적화 |
-| 알림 관리 | 알림 생성·목록 조회·확인, 오래된 알림 정리 |
+| 알림 관리 | 댓글 좋아요·답글·관심사 신규 기사 알림, 읽음/안읽음 표시, 알림 클릭 시 대상 화면 이동, 7일 지난 알림 정리 배치 |
+| 라운지 | 키워드별 커뮤니티, 기사 인용 글·댓글·좋아요, 투표, 핫한 라운지·인기 글 |
 | 백업 및 복구 | S3 기사 백업, 날짜별 백업과 현재 DB 비교, 유실 기사 복구 |
 | 마이페이지 | 저장한 기사, 내가 만든 관심사, 메모 모아보기 |
 | 개인 기사 보관함 | 기사 저장·취소, 사용자별 저장 기사 조회, 중복 저장 방지 |
@@ -57,7 +58,7 @@ PostgreSQL과 MongoDB를 함께 활용하며, AWS S3 기반 기사 백업 및 �
 | Documentation | springdoc-openapi, Swagger UI |
 | Test | JUnit, Mockito, JaCoCo |
 | Storage | AWS S3 |
-| Infra & CI/CD | AWS ECS, GitHub Actions |
+| Infra & CI/CD | AWS ECS Fargate, ECR, Secrets Manager, CloudWatch Logs, Tailscale, GitHub Actions(OIDC), DuckDNS |
 | External API | Naver News API, 한국경제·조선일보·연합뉴스 RSS |
 | 제공 프론트엔드 | React, TypeScript, Vite |
 | 협업 도구 | Git, GitHub, Notion |
@@ -176,6 +177,45 @@ PostgreSQL과 MongoDB를 함께 활용하며, AWS S3 기반 기사 백업 및 �
 - 오래된 알림 정리 배치
 - S3 기사 백업 및 날짜별 유실 데이터 비교·복구
 - 백업·복구 작업의 실패 및 재실행 처리
+- 댓글 좋아요·답글 알림, 구독 관심사의 신규 기사 알림(AOP)
+- 알림 읽음/안읽음 표시 및 알림 클릭 시 해당 기사·댓글·라운지 글로 이동
+- Spring Batch Tasklet 기반 7일 지난 알림 정리 배치 (매일 03:00)
+- Swagger(springdoc-openapi) 초기 설정
+
+### 7번 라운지
+
+담당자: 김현수 / [uhae451-wq](https://github.com/uhae451-wq)
+
+| Method | 경로 | 기능 |
+| --- | --- | --- |
+| GET | `/api/lounges/home` | 라운지 홈 (내 라운지·핫한 라운지) |
+| GET | `/api/lounges` | 라운지 목록·검색 |
+| GET | `/api/lounges/{loungeId}` | 라운지 상세 |
+| GET | `/api/lounges/{loungeId}/posts` | 라운지 최신 글 |
+| GET | `/api/lounges/{loungeId}/hot-posts` | 라운지 핫한 글 |
+| GET | `/api/lounges/{loungeId}/polls` | 라운지 투표 글 |
+| GET | `/api/lounges/{loungeId}/articles` | 글쓰기용 최근 기사 |
+| GET | `/api/lounges/by-article/{articleId}` | 기사의 라운지 조회 |
+| POST | `/api/lounge-posts` | 라운지 글 작성 (투표 포함) |
+| GET | `/api/lounge-posts/popular` | 기간별 인기 글 |
+| GET / PATCH / DELETE | `/api/lounge-posts/{postId}` | 글 조회·수정·삭제 |
+| POST / DELETE | `/api/lounge-posts/{postId}/likes` | 글 좋아요·취소 |
+| GET / POST | `/api/lounge-posts/{postId}/comments` | 글 댓글 조회·작성 |
+| PATCH / DELETE | `/api/lounge-posts/comments/{commentId}` | 글 댓글 수정·삭제 |
+| POST | `/api/lounge-posts/{postId}/poll/votes` | 투표 |
+
+- 관심사 키워드마다 라운지를 열고, 기사 1개를 인용해 최대 3개 라운지에 글 작성
+- 관심사 등록·추천 카드 관심사 생성 시 AOP로 라운지 자동 생성 (관심사 코드 수정 없음)
+- 투표(선택지 2~5개, 1인 1표, 하루·3일·일주일 마감), 의견 갈림 표시
+- 라운지 글 좋아요·댓글 알림, 글 상세에서 라운지로 돌아가기
+
+### AWS 배포
+
+담당자: 김현수 / [uhae451-wq](https://github.com/uhae451-wq)
+
+- ECS Fargate 태스크 1개에 앱 + Tailscale + gost(db-proxy) 사이드카 구성, RDS 없이 팀원 PC의 PostgreSQL·MongoDB에 Tailscale로 연결
+- ECR 이미지, Secrets Manager 비밀값, CloudWatch Logs 로그
+- `main` 푸시 시 GitHub Actions(OIDC)로 빌드·배포, 배포 후 바뀐 공인 IP로 DuckDNS 주소 자동 갱신
 
 
 ### 6번 마이페이지 및 개인 기사 보관함
@@ -232,6 +272,7 @@ sb15-monew-team02/
 │   │   ├── comment/         # [4번] 댓글·좋아요
 │   │   ├── notification/    # [5번] 알림·정리 배치
 │   │   └── backup/          # [5번] 기사 백업·복구
+│   │   ├── lounge/          # [7번] 라운지·글·댓글·투표
 │   │   ├── bookmark/        # [6번] 마이페이지·기사 보관함·폴더·메모
 │   └── resources/
 │       ├── application.yaml
@@ -356,12 +397,12 @@ frontend/src/
 
 ## 구현 홈페이지
 
-- 서비스: http://16.184.18.154:8080/
-- API 문서: [Swagger UI (배포)](http://16.184.18.154:8080/swagger-ui/index.html) / [로컬](http://localhost:8080/swagger-ui/index.html)
-- OpenAPI 명세: [JSON 명세 (배포)](http://16.184.18.154:8080/v3/api-docs) / [로컬](http://localhost:8080/v3/api-docs)
+- 서비스: http://monew-lounge.duckdns.org:8080/
+- API 문서: [Swagger UI (배포)](http://monew-lounge.duckdns.org:8080/swagger-ui/index.html) / [로컬](http://localhost:8080/swagger-ui/index.html)
+- OpenAPI 명세: [JSON 명세 (배포)](http://monew-lounge.duckdns.org:8080/v3/api-docs) / [로컬](http://localhost:8080/v3/api-docs)
 - 구현된 컨트롤러를 기준으로 API 문서가 자동 생성됩니다. DB 등 서버 실행에 필요한 설정을 먼저 완료해야 합니다.
 - 주요 화면:
-   - <img width="1435" height="745" alt="기사 페이지" src="https://github.com/user-attachments/assets/21be741a-3dc9-45ba-90fa-5a812544966a" />
+    - <img width="1435" height="745" alt="기사 페이지" src="https://github.com/user-attachments/assets/21be741a-3dc9-45ba-90fa-5a812544966a" />
    <img width="1920" height="928" alt="스크린샷 2026-12-09 18 17 50" src="https://github.com/user-attachments/assets/bd444064-2244-4c48-bed9-b5f2fd96254e" />
    <img width="1920" height="928" alt="스크린샷 2026-12-09 18 17 55" src="https://github.com/user-attachments/assets/11db3017-ec2f-4583-9454-c5a23c19a200" />
    <img width="1920" height="928" alt="스크린샷 2026-12-09 18 17 59" src="https://github.com/user-attachments/assets/b08089f6-101c-4a3e-8323-72da7885434a" />
@@ -372,4 +413,5 @@ frontend/src/
 
 - 발표자료: (TODO: 링크 또는 첨부파일)
 - 팀/개인 회고: https://app.notion.com/p/sb15-monew-team02-41e64a15553180e4989be4d1fadfec80?source=copy_link
-
+ 
+ 
