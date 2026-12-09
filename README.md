@@ -356,9 +356,9 @@ frontend/src/
 
 ## 구현 홈페이지
 
-- 서비스: 
-- API 문서: 서버 실행 후 [Swagger UI](http://localhost:8080/swagger-ui/index.html)
-- OpenAPI 명세: 서버 실행 후 [JSON 명세](http://localhost:8080/v3/api-docs)
+- 서비스: http://16.184.18.154:8080/
+- API 문서: [Swagger UI (배포)](http://16.184.18.154:8080/swagger-ui/index.html) / [로컬](http://localhost:8080/swagger-ui/index.html)
+- OpenAPI 명세: [JSON 명세 (배포)](http://16.184.18.154:8080/v3/api-docs) / [로컬](http://localhost:8080/v3/api-docs)
 - 구현된 컨트롤러를 기준으로 API 문서가 자동 생성됩니다. DB 등 서버 실행에 필요한 설정을 먼저 완료해야 합니다.
 - 주요 화면:
    - <img width="1435" height="745" alt="기사 페이지" src="https://github.com/user-attachments/assets/21be741a-3dc9-45ba-90fa-5a812544966a" />
