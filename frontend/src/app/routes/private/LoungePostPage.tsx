@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { deletePost, getPost, likePost, unlikePost, updatePost } from "@/api/lounges";
 import type { LoungePost } from "@/api/lounges/types";
 import PollView from "@/features/lounges/components/PollView";
@@ -14,6 +14,8 @@ export default function LoungePostPage() {
   const { postId = "" } = useParams();
   const { userId } = useAuthInfo();
   const navigate = useNavigate();
+  const location = useLocation();
+  const fromLoungeId = (location.state as { fromLoungeId?: string } | null)?.fromLoungeId;
   const [post, setPost] = useState<LoungePost | null>(null);
   const [editing, setEditing] = useState<{ title: string; content: string } | null>(null);
 
@@ -28,6 +30,16 @@ export default function LoungePostPage() {
   }, [postId, userId]);
 
   if (!post) return null;
+
+  // 라운지 화면에서 열었으면 그 라운지로, 아니면(인기 글, 알림, 주소 직접 입력) 글이 올라간 첫 라운지로 돌아간다
+  const backLounge = post.lounges.find((lounge) => lounge.id === fromLoungeId) ?? post.lounges[0];
+  const goBack = () => {
+    if (fromLoungeId && backLounge?.id === fromLoungeId) {
+      navigate(-1); // 보던 라운지 화면으로 그대로 돌아간다
+      return;
+    }
+    navigate(backLounge ? `/lounges/${backLounge.id}` : "/lounges");
+  };
 
   const toggleLike = async () => {
     try {
@@ -61,6 +73,13 @@ export default function LoungePostPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[800px] flex-col gap-4 pb-16">
+      <button
+        type="button"
+        onClick={goBack}
+        className="w-fit text-14-sb text-gray-500 hover:text-cyan-600"
+      >
+        ← {backLounge ? `#${backLounge.name} 라운지로` : "라운지 홈으로"}
+      </button>
       <article className="flex flex-col gap-4 rounded-[16px] border border-gray-200 bg-white p-6">
         <div className="flex flex-wrap gap-2">
           {post.lounges.map((lounge) => (

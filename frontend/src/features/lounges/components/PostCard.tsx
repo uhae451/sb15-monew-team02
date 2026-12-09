@@ -5,12 +5,15 @@ import { formatTimeAgo } from "@/shared/utils/formatTimeAgo";
 type Props = {
   post: LoungePost;
   rank?: number;
+  // 라운지 화면에서 열면 글 상세의 뒤로가기가 이 라운지로 돌아온다
+  fromLoungeId?: string;
 };
 
-export default function PostCard({ post, rank }: Props) {
+export default function PostCard({ post, rank, fromLoungeId }: Props) {
   return (
     <Link
       to={`/lounges/posts/${post.id}`}
+      state={fromLoungeId ? { fromLoungeId } : undefined}
       className="flex gap-3 rounded-[12px] border border-gray-200 bg-white px-5 py-4 hover:border-cyan-400 transition"
     >
       {rank !== undefined && <span className="text-18-b text-cyan-600 w-6 shrink-0">{rank}</span>}
