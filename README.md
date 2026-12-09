@@ -1,4 +1,4 @@
-<img width="8191" height="3232" alt="1-1" src="https://github.com/user-attachments/assets/a7ddb188-5da0-4913-837b-b4f925cefa28" /># 2조 - 모뉴 MONEW
+# 2조 - 모뉴 MONEW
 
 > 팀 협업 문서: (TODO: Notion / Trello 링크)
 
