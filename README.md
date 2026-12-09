@@ -360,7 +360,12 @@ frontend/src/
 - API 문서: 서버 실행 후 [Swagger UI](http://localhost:8080/swagger-ui/index.html)
 - OpenAPI 명세: 서버 실행 후 [JSON 명세](http://localhost:8080/v3/api-docs)
 - 구현된 컨트롤러를 기준으로 API 문서가 자동 생성됩니다. DB 등 서버 실행에 필요한 설정을 먼저 완료해야 합니다.
-- 주요 화면: <img width="1435" height="745" alt="기사 페이지" src="https://github.com/user-attachments/assets/21be741a-3dc9-45ba-90fa-5a812544966a" />
+- 주요 화면:
+   - <img width="1435" height="745" alt="기사 페이지" src="https://github.com/user-attachments/assets/21be741a-3dc9-45ba-90fa-5a812544966a" />
+   <img width="1920" height="928" alt="스크린샷 2026-12-09 18 17 50" src="https://github.com/user-attachments/assets/bd444064-2244-4c48-bed9-b5f2fd96254e" />
+   <img width="1920" height="928" alt="스크린샷 2026-12-09 18 17 55" src="https://github.com/user-attachments/assets/11db3017-ec2f-4583-9454-c5a23c19a200" />
+   <img width="1920" height="928" alt="스크린샷 2026-12-09 18 17 59" src="https://github.com/user-attachments/assets/b08089f6-101c-4a3e-8323-72da7885434a" />
+   <img width="1920" height="928" alt="스크린샷 2026-12-09 18 18 02" src="https://github.com/user-attachments/assets/c36ee3f1-44d6-4de6-a365-8d66b33d4135" />
 
 
 ## 프로젝트 회고록
