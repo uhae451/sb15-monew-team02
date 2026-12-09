@@ -1,16 +1,16 @@
 # 2조 - 모뉴 MONEW
 
-> 팀 협업 문서: (TODO: Notion / Trello 링크)
+> 팀 협업 문서: https://app.notion.com/p/sb15-monew-team02-41e64a15553180e4989be4d1fadfec80?source=copy_link
 
 ## 팀원 구성
 
-| 이름 | GitHub                                  | 담당 영역 |
-| --- |-----------------------------------------| --- |
-| (이겸희) | ((https://github.com/LeeKyumhi))        | 사용자 및 사용자 활동 내역 |
-| (이대원) | ((https://github.com/Oneday04))         | 관심사 및 구독 |
-| (최주영) | ((https://github.com/ohkr1123-commits)) | 뉴스 기사 및 뉴스 수집, 마이페이지 및 개인 기사 보관함 |
-| (최태민) | ((https://github.com/ctm0522))          | 댓글 및 좋아요 |
-| (김현수) | ((https://github.com/uhae451-wq))       | 알림 및 기사 백업·복구 |
+| 이름 | GitHub | 담당 영역 |
+| --- | --- | --- |
+| 이겸희 | [LeeKyumhi](https://github.com/LeeKyumhi) | 사용자 및 사용자 활동 내역 |
+| 이대원 | [Oneday04](https://github.com/Oneday04) | 관심사 및 구독 |
+| 최주영 | [ohkr1123-commits](https://github.com/ohkr1123-commits) | 뉴스 기사 및 뉴스 수집, 마이페이지 및 개인 기사 보관함 |
+| 최태민 | [ctm0522](https://github.com/ctm0522) | 댓글 및 좋아요 |
+| 김현수 | [uhae451-wq](https://github.com/uhae451-wq) | 알림 및 기사 백업·복구 |
 
 ## 프로젝트 소개
 
@@ -21,9 +21,9 @@ Naver News API와 한국경제·조선일보·연합뉴스 RSS를 통합하는 �
 PostgreSQL과 MongoDB를 함께 활용하며, AWS S3 기반 기사 백업 및 날짜별 유실 데이터 복구를 통해 데이터 안정성을 확보합니다.
 
 - 프로젝트 주제: MongoDB 및 PostgreSQL 백업 및 복구 시스템
-- 프로젝트 기간: (TODO: 시작일 ~ 종료일)
+- 프로젝트 기간: 2026.11.20 ~ 2026.12.10
 - 개발 인원: 백엔드 개발자 5명
-- 진행 상태: 주요 기능 구현 및 서비스 배포, 추가 기능 개발 및 안정화 단계
+- 진행 상태: 주요 기능 구현 및 서비스 배포
 
 ### 주요 기능 및 개발 목표
 
@@ -60,7 +60,7 @@ PostgreSQL과 MongoDB를 함께 활용하며, AWS S3 기반 기사 백업 및 �
 | Infra & CI/CD | AWS ECS, GitHub Actions |
 | External API | Naver News API, 한국경제·조선일보·연합뉴스 RSS |
 | 제공 프론트엔드 | React, TypeScript, Vite |
-| 협업 도구 | Git, GitHub, (TODO: 팀 협업 도구) |
+| 협업 도구 | Git, GitHub, Notion |
 
 ## 협업 규칙
 
@@ -80,7 +80,7 @@ PostgreSQL과 MongoDB를 함께 활용하며, AWS S3 기반 기사 백업 및 �
 
 ### 리뷰 규칙
 
-- PR은 팀원 1명 이상의 코드 리뷰와 Approve를 받은 뒤 Merge합니다.
+- PR은 팀원 2명 이상의 코드 리뷰와 Approve를 받은 뒤 Merge합니다.
 - PR에는 변경 목적, 주요 구현 내용, 테스트 결과를 작성합니다.
 - 공통 응답 형식, DB 스키마, 도메인 간 연동 방식의 변경은 관련 담당자와 먼저 협의합니다.
 
@@ -110,7 +110,6 @@ PostgreSQL과 MongoDB를 함께 활용하며, AWS S3 기반 기사 백업 및 �
 
 - MongoDB 활동 내역 모델링 및 저장·조회
 - 각 도메인에서 발생하는 활동 정보 반영
-- 사용자 삭제 시 연관 데이터 처리 정책 협의
 
 ### 2번 관심사 및 구독
 
@@ -127,7 +126,6 @@ PostgreSQL과 MongoDB를 함께 활용하며, AWS S3 기반 기사 백업 및 �
 
 - 관심사·키워드·구독 관계 설계
 - 관심사 검색·정렬 및 커서 페이지네이션
-- 기사 담당자와 관심사별 기사 연결 기준 협의
 
 ### 3번 뉴스 기사 및 뉴스 수집
 
@@ -145,7 +143,6 @@ PostgreSQL과 MongoDB를 함께 활용하며, AWS S3 기반 기사 백업 및 �
 - Naver API 및 한국경제·조선일보·연합뉴스 RSS 연동
 - 기사 수집 배치, 중복 수집 방지 및 외부 연동 실패 처리
 - 기사 검색·필터·정렬 및 커서 페이지네이션
-- 백업·복구 담당자와 기사 스키마 및 삭제 정책 협의
 
 ### 4번 댓글 및 좋아요
 
@@ -163,7 +160,6 @@ PostgreSQL과 MongoDB를 함께 활용하며, AWS S3 기반 기사 백업 및 �
 
 - 좋아요 중복 방지 및 동시성 처리
 - 댓글 정렬 및 커서 페이지네이션
-- 댓글·좋아요 활동 정보 전달 및 알림 담당자와 연동 협의
 
 ### 5번 알림 및 기사 백업과 복구
 
@@ -181,7 +177,6 @@ PostgreSQL과 MongoDB를 함께 활용하며, AWS S3 기반 기사 백업 및 �
 - S3 기사 백업 및 날짜별 유실 데이터 비교·복구
 - 백업·복구 작업의 실패 및 재실행 처리
 
-백업·복구 담당 범위는 기사 중심으로 계획합니다. 전체 PostgreSQL·MongoDB 백업이 요구되는 경우 상세 요구사항에 맞춰 범위와 업무량을 재조정합니다.
 
 ### 6번 마이페이지 및 개인 기사 보관함
 
@@ -251,7 +246,7 @@ sb15-monew-team02/
 
 ## 파일 상세 구조
 
-기능 변경 시 관련 코드를 함께 찾고 담당 범위를 구분할 수 있도록 도메인형 패키지를 사용합니다. 아래는 설계 초안이며, 필요하지 않은 계층이나 빈 패키지는 미리 생성하지 않습니다.
+기능 변경 시 관련 코드를 함께 찾고 담당 범위를 구분할 수 있도록 도메인형 패키지를 사용합니다.
 
 ### 공통 코드
 
@@ -361,14 +356,20 @@ frontend/src/
 
 ## 구현 홈페이지
 
-- 서비스: (TODO: 배포 링크)
-- API 문서: 서버 실행 후 [Swagger UI](http://localhost:8080/swagger-ui/index.html)
-- OpenAPI 명세: 서버 실행 후 [JSON 명세](http://localhost:8080/v3/api-docs)
+- 서비스: http://16.184.18.154:8080/
+- API 문서: [Swagger UI (배포)](http://16.184.18.154:8080/swagger-ui/index.html) / [로컬](http://localhost:8080/swagger-ui/index.html)
+- OpenAPI 명세: [JSON 명세 (배포)](http://16.184.18.154:8080/v3/api-docs) / [로컬](http://localhost:8080/v3/api-docs)
 - 구현된 컨트롤러를 기준으로 API 문서가 자동 생성됩니다. DB 등 서버 실행에 필요한 설정을 먼저 완료해야 합니다.
-- 주요 화면: (TODO: 구현 화면 또는 GIF)
+- 주요 화면:
+   - <img width="1435" height="745" alt="기사 페이지" src="https://github.com/user-attachments/assets/21be741a-3dc9-45ba-90fa-5a812544966a" />
+   <img width="1920" height="928" alt="스크린샷 2026-12-09 18 17 50" src="https://github.com/user-attachments/assets/bd444064-2244-4c48-bed9-b5f2fd96254e" />
+   <img width="1920" height="928" alt="스크린샷 2026-12-09 18 17 55" src="https://github.com/user-attachments/assets/11db3017-ec2f-4583-9454-c5a23c19a200" />
+   <img width="1920" height="928" alt="스크린샷 2026-12-09 18 17 59" src="https://github.com/user-attachments/assets/b08089f6-101c-4a3e-8323-72da7885434a" />
+   <img width="1920" height="928" alt="스크린샷 2026-12-09 18 18 02" src="https://github.com/user-attachments/assets/c36ee3f1-44d6-4de6-a365-8d66b33d4135" />
+
 
 ## 프로젝트 회고록
 
 - 발표자료: (TODO: 링크 또는 첨부파일)
-- 팀 회고: (TODO: 협업 과정, 기술 선택 이유, 개선 사항)
-- 개인 회고: (TODO: 팀원별 회고 링크)
+- 팀/개인 회고: https://app.notion.com/p/sb15-monew-team02-41e64a15553180e4989be4d1fadfec80?source=copy_link
+
